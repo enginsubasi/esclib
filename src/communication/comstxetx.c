@@ -3,7 +3,7 @@
   *
   * @file      comstxetx.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   1.0.1
+  * @version   1.0.2
   * @date      26/08/2020
   *
   * @brief     Basic STX, ETX communication framework.
@@ -45,6 +45,8 @@
   *            whole payload before it asked whether that could fit, @n
   *            so a length that had gone below zero read far past @n
   *            the end of it. @n
+  * 15/12/2026 comstxetxInit documents the two buffers it clears @n
+  *            as written by it. No code change. @n
   *
   ******************************************************************************
   */
@@ -69,8 +71,8 @@
 /**
  * @brief   Initializes the STX, ETX communication framework.
  * @param[out] driver         Framework state to initialize.
- * @param[in]  rxBuffer       Caller owned receive buffer.
- * @param[in]  txBuffer       Caller owned transmit buffer.
+ * @param[out] rxBuffer       Caller owned receive buffer.
+ * @param[out] txBuffer       Caller owned transmit buffer.
  * @param[in]  rxSize         Size of rxBuffer in bytes.
  * @param[in]  txSize         Size of txBuffer in bytes.
  * @param[in]  stx            Byte that marks the start of a frame.

@@ -3,7 +3,7 @@
   *
   * @file      fir.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.0
+  * @version   0.1.1
   * @date      15/09/2026
   *
   * @brief     Finite impulse response filter with caller supplied taps.
@@ -13,6 +13,8 @@
   *
   * @par History
   * 15/09/2026 Created. @n
+  * 15/12/2026 firInit and firIniti32 document the history they fill @n
+  *            as written by them. No code change. @n
   *
   * @note      maf is already an FIR filter — a rectangular window, every tap
   *            equal. This is the same structure with the taps left to the
@@ -65,7 +67,7 @@
  * @brief   Initializes the filter and settles it on a steady input.
  * @param[out] driver     Filter state to initialize.
  * @param[in]  taps       Coefficients. taps[ 0 ] multiplies the newest sample.
- * @param[in]  history    Caller owned buffer of length samples.
+ * @param[out] history    Caller owned buffer of length samples.
  * @param[in]  length     Number of taps, and the length of history.
  * @param[in]  inputInit  Steady input the filter is being switched onto.
  * @return  TRUE on success, FALSE when driver, taps or history is NULL, or
@@ -219,7 +221,7 @@ static int64_t firShifti32 ( int64_t value )
  * @param[out] driver     Filter state to initialize.
  * @param[in]  taps       Coefficients in Q16, so 65536 is 1.0. taps[ 0 ]
  *                        multiplies the newest sample.
- * @param[in]  history    Caller owned buffer of length samples, in plain units.
+ * @param[out] history    Caller owned buffer of length samples, in plain units.
  * @param[in]  length     Number of taps, and the length of history.
  * @param[in]  inputInit  Steady input the filter is being switched onto, in
  *                        plain units.

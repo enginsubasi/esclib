@@ -12,7 +12,7 @@ EXTRACT_ALL           = NO
 # visible in the output.
 WARN_IF_UNDOCUMENTED  = NO
 WARN_NO_PARAMDOC      = YES
-WARN_AS_ERROR         = NO
+WARN_AS_ERROR         = FAIL_ON_WARNINGS
 GENERATE_LATEX        = NO
 GENERATE_HTML         = YES
 JAVADOC_AUTOBRIEF     = NO

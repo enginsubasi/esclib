@@ -3,7 +3,7 @@
   *
   * @file      sched.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.0
+  * @version   0.1.1
   * @date      15/09/2026
   *
   * @brief     Cooperative table of periodic tasks, driven by a tick.
@@ -13,6 +13,8 @@
   *
   * @par History
   * 15/09/2026 Created. @n
+  * 15/12/2026 schedInit documents the tasks it clears @n
+  *            as written by it. No code change. @n
   *
   * @note      softtimer is one timer. This is the table of them that every
   *            project with a ten millisecond sensor read, a hundred
@@ -61,7 +63,7 @@
 /**
  * @brief   Initializes the scheduler over a caller owned table.
  * @param[out] driver  Scheduler state to initialize.
- * @param[in]  tasks   Caller owned array of length entries.
+ * @param[out] tasks   Caller owned array of length entries.
  * @param[in]  length  Number of entries the array can hold.
  * @return  TRUE on success, FALSE when driver or tasks is NULL, or when
  *          length is zero.

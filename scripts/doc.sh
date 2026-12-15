@@ -13,7 +13,10 @@
 # Environment:
 #     DOXYGEN  doxygen executable, default doxygen
 #
-# Exit status is doxygen's, or 127 when doxygen is not installed.
+# Exit status is doxygen's, which the Doxyfile makes non zero when there is a
+# warning, or 127 when doxygen is not installed. CI does not run this; the
+# comments are checked against the code by scripts/check.sh, which needs no
+# doxygen and knows the rules of this tree that doxygen does not.
 
 DOXYGEN=${DOXYGEN:-doxygen}
 

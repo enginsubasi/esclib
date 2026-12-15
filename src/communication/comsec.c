@@ -481,7 +481,7 @@ uint32_t comsecGetRejectCount ( const comsec_t* const driver )
  * @note    The key itself is not here — it lives behind the installed
  *          function, and rekeying means the caller has already changed what
  *          that function uses. This call tells the framing about it.
- * @warning **Never rekey to a session id and counter that have been used with
+ * @note    **Never rekey to a session id and counter that have been used with
  *          the same key before.** Two frames under one key and one counter is
  *          the single fatal mistake available here: it breaks authenticity and
  *          replay protection at once. A new key means the counter may start

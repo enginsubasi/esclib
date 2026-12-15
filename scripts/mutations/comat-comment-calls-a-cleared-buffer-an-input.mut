@@ -1,0 +1,11 @@
+# what: comatInit clears both buffers and documents one of them as read only, which is how six Init functions stood until 15/12/2026.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/communication/comat.c
+TEST scripts/check.sh
+--- FIND
+ * @param[out] rxBuffer               Caller owned receive buffer.
+--- REPLACE
+ * @param[in]  rxBuffer               Caller owned receive buffer.
+--- END

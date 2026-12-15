@@ -1,0 +1,11 @@
+# what: A function that returns a value documents none, because the line was turned into a note.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/filter/goertzel.c
+TEST scripts/check.sh
+--- FIND
+ * @return  Amplitude in Q16 of the sample's units, rounded down.
+--- REPLACE
+ * @note    Amplitude in Q16 of the sample's units, rounded down.
+--- END

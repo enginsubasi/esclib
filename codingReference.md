@@ -172,6 +172,10 @@ each clears the flag it reports, so each is genuinely in,out.
     @return appears on non-void functions only, and never on a void one.
     @note only when it carries real information, otherwise omit it.
     static helpers are documented too, not only public functions.
+    A value is [in]. A const pointer is [in]. Any other pointer is [out] or
+    [in,out], unless the function only stores it and writes nothing through
+    it, which is [in].
+    sh scripts/check.sh checks all of this against the code.
 
 ### driver parameter direction
     xxxInit                                                     [out]

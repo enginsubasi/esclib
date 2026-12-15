@@ -25,9 +25,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gcc-arm-none-eabi gcc-avr binutils-avr avr-libc cppcheck
 
-      # Warnings, header coexistence, symbol coverage, static storage, and that
-      # every Init writes every field of its driver. The cross compiler is the
-      # one the tree is normally checked with.
+      # Warnings, header coexistence, symbol coverage, static storage, that
+      # every Init writes every field of its driver, and that every comment
+      # block agrees with its function. The cross compiler is the one the tree
+      # is normally checked with.
       - name: Static checks
         run: sh scripts/check.sh
 

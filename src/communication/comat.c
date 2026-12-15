@@ -3,7 +3,7 @@
   *
   * @file      comat.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.0.5
+  * @version   0.0.6
   * @date      20/02/2020
   *
   * @brief     AT communication framework.
@@ -41,6 +41,8 @@
   * 05/08/2026 Documentation only. A note records that the absence of @n
   *            a checksum here is deliberate, since AT peers do not @n
   *            carry one. No code changed. @n
+  * 15/12/2026 comatInit documents the two buffers it clears @n
+  *            as written by it. No code change. @n
   *
   ******************************************************************************
   */
@@ -57,8 +59,8 @@
 /**
  * @brief   Initializes the AT command framework.
  * @param[out] driver                 Framework state to initialize.
- * @param[in]  rxBuffer               Caller owned receive buffer.
- * @param[in]  txBuffer               Caller owned transmit buffer.
+ * @param[out] rxBuffer               Caller owned receive buffer.
+ * @param[out] txBuffer               Caller owned transmit buffer.
  * @param[in]  rxSize                 Size of rxBuffer in bytes.
  * @param[in]  txSize                 Size of txBuffer in bytes.
  * @param[in]  rxTimeout              Number of comatTimeoutCounter ticks a

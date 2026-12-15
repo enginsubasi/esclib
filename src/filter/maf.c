@@ -3,7 +3,7 @@
   *
   * @file      maf.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   2.4.1
+  * @version   2.4.2
   * @date      26/04/2020
   *
   * @brief     Moving average filter.
@@ -42,6 +42,8 @@
   * 06/08/2026 The i32 variants are added. This file carried float and @n
   *            u32 only, while emaf and median next to it carried all @n
   *            three widths, and a bipolar sensor needs the signed one. @n
+  * 15/12/2026 mafIniti32 documents the buffer it fills @n
+  *            as written by it. No code change. @n
   *
   ******************************************************************************
   */
@@ -251,7 +253,7 @@ uint32_t mafGetOutputu32 ( const mafu32_t* const driver )
 /**
  * @brief   Initializes a signed moving average filter.
  * @param[out] driver      Filter state to initialize.
- * @param[in]  buffer      Caller owned window of at least length elements.
+ * @param[out] buffer      Caller owned window of at least length elements.
  * @param[in]  length      Number of samples the window averages over.
  * @param[in]  outputInit  Value the whole window is primed with, so the
  *                         filter starts settled rather than at zero.

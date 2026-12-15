@@ -1,0 +1,11 @@
+# what: A parameter is called one thing in the code and another in the comment above it. Nothing compiles differently and the reference describes an argument nobody takes.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/filter/maf.c
+TEST scripts/check.sh
+--- FIND
+ * @param[out] buffer      Caller owned window of at least length elements.
+--- REPLACE
+ * @param[out] window      Caller owned window of at least length elements.
+--- END

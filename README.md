@@ -312,7 +312,7 @@ project. The scripts in the tree build only the tests and ship nothing.
 ```bash
 sh run_tests.sh              # build and run every test with a host compiler
 sh run_tests.sh Ramp_Test    # or just one
-sh scripts/check.sh          # warnings, headers, symbol coverage, storage, Init
+sh scripts/check.sh          # warnings, headers, symbols, storage, Init, comments
 STRICT=1 sh scripts/check.sh # the same, under -Wconversion and its neighbours
 sh scripts/analyze.sh        # cppcheck, and gcc -fanalyzer over each test
 sh scripts/coverage.sh       # every line of every module runs in some test
@@ -366,7 +366,7 @@ left: `comgenbuf`, `matrixlib`, `comsafe` and `comsec` were placeholders from
 take bytes from a link are also fuzzed, under the address sanitizer in CI, for
 bounds, for what they hand back, and for recovery after noise.
 
-Two hundred and three mutations reintroduce a known defect each and require
+Two hundred and six mutations reintroduce a known defect each and require
 the test or gate that pins it to fail; `sh scripts/mutate.sh` runs them and CI gates on
 the result. The whole library is 27 kB of code across 47 modules on a Cortex-M0
 at `-Os`, which `sh scripts/size.sh` measures, and **zero bytes of RAM** — no

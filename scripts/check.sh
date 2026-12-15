@@ -5,7 +5,7 @@
 # Run from the repository root:
 #     sh scripts/check.sh
 #
-# Five things are checked, and all five are rules the tree already holds:
+# Six things are checked, and all six are rules the tree already holds:
 #
 #   1. Warnings.   Every .c under src/ and drv/ compiles clean under
 #                  -Wall -Wextra. A new warning is a regression here, not
@@ -20,6 +20,9 @@
 #                  every buffer, so a module's .data and .bss must both be
 #                  empty — a writable static is the rule being broken.
 #   5. Init.       Every field of a driver is written by its Init.
+#   6. Comments.   Every function has the comment block codingReference.md
+#                  describes, and it agrees with the signature and with what
+#                  the function writes.
 #
 # Like run_tests.sh this needs no maintenance: the file lists come from the
 # tree and the include directories come from the layout, so adding a module
@@ -382,6 +385,165 @@ if [ "$unwritten" -eq 0 ] && [ "${inits:-0}" -gt 0 ]; then
 else
     grep 'NOT WRITTEN' "$outdir/init.txt"
     echo "FAIL  $unwritten field(s) left unwritten, over ${inits:-0} Init functions"
+    failed=$((failed + 1))
+fi
+echo
+
+# ---------------------------------------------------------------------------
+# 6. Comments
+# ---------------------------------------------------------------------------
+echo "== comments =="
+
+# Every function, static ones included, opens with the comment block that
+# codingReference.md describes, and the block agrees with the signature under
+# it. A parameter renamed in the code and not in the comment is the usual way a
+# reference goes wrong, and nobody reads the two side by side.
+#
+# The directions are checked against what the function does as well as against
+# its types. A pointer marked [in] that is not const has to be storage the
+# function only keeps: the first run found eight buffers, over six Init
+# functions, that were cleared and called an input.
+for f in src/*/*.c drv/*.c; do
+    tr -d '\r' < "$f" | awk -v file="$f" '
+    function say( what ) { print "WRONG  " file ": " name ": " what }
+
+    # A parameter is the last word of its declaration, or the name inside the
+    # brackets of a function pointer.
+    function last( s )
+    {
+        if ( match ( s, /\( *\* *[A-Za-z0-9_]+ *\)/ ) ) { s = substr ( s, RSTART, RLENGTH ) }
+        gsub ( /\[[^]]*\]/, "", s )
+        gsub ( /[^A-Za-z0-9_]+/, " ", s )
+        sub ( / +$/, "", s )
+        sub ( /^.* /, "", s )
+        return s
+    }
+
+    function arguments( s,   i, c, depth, part )
+    {
+        wanted = 0
+        depth = 0
+        part = ""
+        for ( i = 1; i <= length ( s ); ++i )
+        {
+            c = substr ( s, i, 1 )
+            if ( c == "(" ) { ++depth }
+            if ( c == ")" ) { --depth }
+            if ( c == "," && depth == 0 ) { want[ ++wanted ] = part; part = "" }
+            else { part = part c }
+        }
+        if ( part !~ /^ *(void)? *$/ ) { want[ ++wanted ] = part }
+    }
+
+    function writes( p,   kept )
+    {
+        kept = ""
+        if ( match ( body, "driver->[A-Za-z0-9_]+ *= *" p " *;" ) )
+        {
+            kept = substr ( body, RSTART + 8, RLENGTH - 8 )
+            sub ( /[^A-Za-z0-9_].*$/, "", kept )
+        }
+        if ( body ~ ( "[^A-Za-z0-9_>]" p "\\[[^]]*\\][.A-Za-z0-9_]* *=[^=]" ) ) { return 1 }
+        if ( kept != "" && body ~ ( "driver->" kept "\\[[^]]*\\][.A-Za-z0-9_]* *=[^=]" ) ) { return 1 }
+        return ( kept == "" )
+    }
+
+    function judge(   s, i, p, d, pointer )
+    {
+        ++functions
+        name = substr ( head, 1, index ( head, "(" ) - 1 )
+        result = name
+        name = last( name )
+        sub ( /[^A-Za-z0-9_]*[A-Za-z0-9_]+ *$/, "", result )
+        sub ( /^ *(static +)?/, "", result )
+
+        s = substr ( head, index ( head, "(" ) + 1 )
+        sub ( /\) *$/, "", s )
+        arguments( s )
+
+        if ( block == 0 ) { say( "has no comment block above it" ); return }
+        if ( tags !~ /^ @brief / ) { say( "the block does not open with @brief" ) }
+        if ( brief !~ /\.$/ ) { say( "@brief is not a sentence ending in a period" ) }
+        if ( odd != "" ) { say( "uses" odd ", which is not in the tag set" ) }
+
+        if ( got != wanted ) { say( "documents " got + 0 " parameter(s) and takes " wanted ) }
+
+        for ( i = 1; i <= got && i <= wanted; ++i )
+        {
+            ++parameters
+            p = last( want[ i ] )
+            d = way[ i ]
+            pointer = ( want[ i ] ~ /\*/ && want[ i ] !~ /\( *\*/ )
+
+            if ( p != called[ i ] ) { say( "parameter " i " is " p " and is documented as " called[ i ] ) }
+            else if ( d != "in" && d != "out" && d != "in,out" ) { say( p " has no direction" ) }
+            else if ( ! pointer && d != "in" ) { say( p " is a value and is marked [" d "]" ) }
+            else if ( pointer && want[ i ] ~ /^ *const / && d != "in" ) { say( p " is const and is marked [" d "]" ) }
+            else if ( pointer && want[ i ] !~ /^ *const / && d == "in" && writes( p ) ) { say( p " is written and is marked [in]" ) }
+            else if ( p == "driver" && name ~ /Init/ && d != "out" ) { say( "driver is marked [" d "] in an Init" ) }
+            else if ( p == "driver" && name !~ /Init/ && d == "out" ) { say( "driver is marked [out] outside an Init" ) }
+        }
+
+        if ( result == "void" && returns > 0 ) { say( "returns nothing and has a @return" ) }
+        if ( result != "void" && returns != 1 ) { say( "returns a value and has " returns + 0 " @return" ) }
+    }
+
+    function forget( )
+    {
+        block = 0; tags = ""; odd = ""; got = 0; returns = 0; brief = ""; open = 0
+        head = ""
+    }
+
+    inside == 1 {
+        body = body "\n" $0
+        if ( $0 == "}" ) { inside = 0; judge( ); forget( ) }
+        next
+    }
+
+    /^\/\*\*/ { forget( ); comment = 1; block = 1; next }
+
+    comment == 1 {
+        if ( $1 == "*" && $2 ~ /^@/ )
+        {
+            tag = $2
+            sub ( /\[.*$/, "", tag )
+            tags = tags " " tag " "
+            open = 0
+            if ( tag == "@brief" ) { brief = $NF; open = 1 }
+            else if ( tag == "@return" ) { ++returns }
+            else if ( tag == "@param" )
+            {
+                ++got
+                way[ got ] = $2
+                sub ( /^@param\[?/, "", way[ got ] )
+                sub ( /\]$/, "", way[ got ] )
+                called[ got ] = $3
+            }
+            else if ( tag != "@note" ) { odd = odd " " tag }
+        }
+        else if ( NF < 2 ) { open = 0 }
+        else if ( open == 1 ) { brief = $NF }
+
+        if ( $0 ~ /\*\/ *$/ ) { comment = 0 }
+        next
+    }
+
+    $0 == "{" && head ~ /\(/ { inside = 1; body = ""; next }
+    NF == 0 || /^#/ || /;/ || /^\/[\/*]/ || /^ \*/ { forget( ); next }
+    { head = head " " $0 }
+
+    END { print "read " functions + 0 " " parameters + 0 }
+    '
+done > "$outdir/comments.txt"
+wrong=$(grep -c '^WRONG' "$outdir/comments.txt")
+functions=$(awk '/^read/ { n += $2 } END { print n + 0 }' "$outdir/comments.txt")
+parameters=$(awk '/^read/ { n += $3 } END { print n + 0 }' "$outdir/comments.txt")
+
+if [ "$wrong" -eq 0 ] && [ "$functions" -gt 0 ]; then
+    echo "OK  $functions functions are documented as they are written, $parameters parameters"
+else
+    grep '^WRONG' "$outdir/comments.txt" | sed 's/^WRONG  //'
+    echo "FAIL  $wrong comment(s) disagree with the code, over $functions functions"
     failed=$((failed + 1))
 fi
 echo
