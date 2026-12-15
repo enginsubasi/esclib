@@ -1,0 +1,11 @@
+# what: A field with its top bit set is returned as it stands, which is the twenty four bit load cell defect at every other width.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/pack/pack.c
+TEST Pack_Test
+--- FIND
+    if ( raw > ( mask >> 1 ) )
+--- REPLACE
+    if ( ( raw > ( mask >> 1 ) ) && ( width == 32u ) )
+--- END

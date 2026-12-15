@@ -49,6 +49,14 @@ uint32_t packGetU24le ( const uint8_t* const buffer, uint32_t index );
 int32_t packGetI24be ( const uint8_t* const buffer, uint32_t index );
 int32_t packGetI24le ( const uint8_t* const buffer, uint32_t index );
 
+void packPutBitsU32be ( uint8_t* const buffer, uint32_t bitIndex, uint8_t width, uint32_t value );
+void packPutBitsU32le ( uint8_t* const buffer, uint32_t bitIndex, uint8_t width, uint32_t value );
+
+uint32_t packGetBitsU32be ( const uint8_t* const buffer, uint32_t bitIndex, uint8_t width );
+uint32_t packGetBitsU32le ( const uint8_t* const buffer, uint32_t bitIndex, uint8_t width );
+int32_t packGetBitsI32be ( const uint8_t* const buffer, uint32_t bitIndex, uint8_t width );
+int32_t packGetBitsI32le ( const uint8_t* const buffer, uint32_t bitIndex, uint8_t width );
+
 #ifdef __cplusplus
 }
 #endif

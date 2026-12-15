@@ -271,7 +271,7 @@ under one key and counter break every guarantee at once.
 | `bininp` | `inc/bininp` | Debounced binary input with a rising-edge and a falling-edge flag, each cleared by reading it. |
 | `encoder` | `inc/encoder` | Quadrature decoding at four counts per cycle. A missed step is counted, never guessed. |
 | `logic` | `inc/logic` | D and RS flip-flops. |
-| `pack` | `inc/pack` | Multi-byte values to and from a byte buffer, either endianness, with the signed and 24-bit readers that C has no type for. |
+| `pack` | `inc/pack` | Multi-byte values to and from a byte buffer, either endianness, with the signed and 24-bit readers that C has no type for, and fields of any width up to 32 bits at any bit. |
 | `text` | `inc/text` | Bytes and numbers to ASCII and back: hexadecimal, strict base64, and decimal with overflow refused — Q16 included, to a chosen number of places. |
 
 `pack` is the line the two protocol modules leave to their caller. `comstxetx`
@@ -358,7 +358,7 @@ CC=arm-none-eabi-gcc CFLAGS=--specs=nosys.specs LINKONLY=1 sh run_tests.sh
 
 ## Status
 
-Every module has a test, every one of the 410 exported symbols is referenced
+Every module has a test, every one of the 416 exported symbols is referenced
 by at least one of them, and every line of every module runs in one, which
 `sh scripts/coverage.sh` gates on. There are no reserved names and no stubs
 left: `comgenbuf`, `matrixlib`, `comsafe` and `comsec` were placeholders from
@@ -366,7 +366,7 @@ left: `comgenbuf`, `matrixlib`, `comsafe` and `comsec` were placeholders from
 take bytes from a link are also fuzzed, under the address sanitizer in CI, for
 bounds, for what they hand back, and for recovery after noise.
 
-One hundred and ninety-seven mutations reintroduce a known defect each and require
+Two hundred and three mutations reintroduce a known defect each and require
 the test or gate that pins it to fail; `sh scripts/mutate.sh` runs them and CI gates on
 the result. The whole library is 27 kB of code across 47 modules on a Cortex-M0
 at `-Os`, which `sh scripts/size.sh` measures, and **zero bytes of RAM** — no

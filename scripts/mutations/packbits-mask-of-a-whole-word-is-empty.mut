@@ -1,0 +1,11 @@
+# what: A field of thirty two bits is masked by shifting one by thirty two, which is undefined and comes out as a mask of nothing, so the field is never taken for negative.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/pack/pack.c
+TEST Pack_Test
+--- FIND
+    uint32_t retVal = 0xFFFFFFFFu;
+--- REPLACE
+    uint32_t retVal = 0u;
+--- END

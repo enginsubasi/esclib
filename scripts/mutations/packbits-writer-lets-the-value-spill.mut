@@ -1,0 +1,11 @@
+# what: The writer does not cut the value to the width of the field, so a negative value put in through a cast sets every bit above it.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/pack/pack.c
+TEST Pack_Test
+--- FIND
+        buffer[ place >> 3 ] = ( uint8_t ) ( kept | ( ( rest & mask ) << offset ) );
+--- REPLACE
+        buffer[ place >> 3 ] = ( uint8_t ) ( kept | ( rest << offset ) );
+--- END

@@ -12,6 +12,8 @@
  */
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "pack.h"
 
@@ -252,6 +254,236 @@ static void roundTripCase ( void )
             ( uint8_t ) ( packGetI32be ( buffer, 0u ) == ( -2147483647L - 1L ) ) );
 }
 
+/* ----------------------------------------------------------- bit fields */
+
+#define BITS_SIZE   8u
+
+/*
+ * The definition, a bit at a time. Big endian counts from the top bit of the
+ * first byte and the field's top bit comes first; little endian counts from
+ * the bottom bit and the field's bottom bit comes first.
+ */
+static uint8_t bitAt ( const uint8_t* const buffer, uint32_t bit, uint8_t big )
+{
+    uint32_t place = ( big == TRUE ) ? ( 7u - ( bit % 8u ) ) : ( bit % 8u );
+
+    return ( ( uint8_t ) ( ( ( uint32_t ) buffer[ bit / 8u ] >> place ) & 1u ) );
+}
+
+static uint32_t fieldAt ( const uint8_t* const buffer, uint32_t bit, uint32_t width, uint8_t big )
+{
+    uint32_t retVal = 0;
+    uint32_t i = 0;
+
+    for ( i = 0; i < width; ++i )
+    {
+        uint32_t place = ( big == TRUE ) ? ( width - 1u - i ) : i;
+
+        retVal |= ( ( uint32_t ) bitAt ( buffer, bit + i, big ) ) << place;
+    }
+
+    return ( retVal );
+}
+
+static int32_t signedOf ( uint32_t raw, uint32_t width )
+{
+    int64_t value = ( int64_t ) raw;
+
+    if ( ( width != 0u ) && ( ( ( raw >> ( width - 1u ) ) & 1u ) != 0u ) )
+    {
+        value -= ( ( int64_t ) 1 ) << width;
+    }
+    else
+    {
+        /* Intentionally blank. */
+    }
+
+    return ( ( int32_t ) value );
+}
+
+static void bitsHandCase ( void )
+{
+    /* Two twelve bit samples in three bytes, as a packed converter sends. */
+    static const uint8_t packed[ 3 ] = { 0xABu, 0xCDu, 0xEFu };
+    /* Minus ten and plus ten in twelve bits, most significant bit first. */
+    static const uint8_t signedPair[ 3 ] = { 0xFFu, 0x60u, 0x0Au };
+    uint8_t out[ 3 ] = { 0xFFu, 0xFFu, 0xFFu };
+
+    printf ( "bit fields, by hand\n" );
+
+    check ( "two twelve bit samples in three bytes, big endian",
+            ( uint8_t ) ( ( packGetBitsU32be ( packed, 0u, 12u ) == 0xABCu ) &&
+                          ( packGetBitsU32be ( packed, 12u, 12u ) == 0xDEFu ) ) );
+    check ( "and little endian",
+            ( uint8_t ) ( ( packGetBitsU32le ( packed, 0u, 12u ) == 0xDABu ) &&
+                          ( packGetBitsU32le ( packed, 12u, 12u ) == 0xEFCu ) ) );
+    check ( "a negative twelve bit sample keeps its sign",
+            ( uint8_t ) ( ( packGetBitsI32be ( signedPair, 0u, 12u ) == -10 ) &&
+                          ( packGetBitsI32be ( signedPair, 12u, 12u ) == 10 ) ) );
+    check ( "one bit is nought or minus one when it is signed",
+            ( uint8_t ) ( ( packGetBitsI32be ( packed, 0u, 1u ) == -1 ) &&
+                          ( packGetBitsI32be ( packed, 1u, 1u ) == 0 ) ) );
+    check ( "a field of no bits is zero, and writes nothing",
+            ( uint8_t ) ( ( packGetBitsU32be ( packed, 3u, 0u ) == 0u ) &&
+                          ( packGetBitsI32le ( packed, 3u, 0u ) == 0 ) ) );
+
+    /* A negative value goes in through a cast, its upper bits ignored. */
+    packPutBitsU32be ( out, 0u, 12u, ( uint32_t ) -10 );
+    packPutBitsU32be ( out, 12u, 12u, 10u );
+    check ( "the writer packs the same pair back",
+            ( uint8_t ) ( ( out[ 0 ] == signedPair[ 0 ] ) && ( out[ 1 ] == signedPair[ 1 ] ) &&
+                          ( out[ 2 ] == signedPair[ 2 ] ) ) );
+}
+
+static void bitsSweepCase ( void )
+{
+    static const uint8_t patterns[ 4 ][ BITS_SIZE ] =
+    {
+        { 0x12u, 0x34u, 0x56u, 0x78u, 0x9Au, 0xBCu, 0xDEu, 0xF1u },
+        { 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu },
+        { 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u },
+        { 0x80u, 0x01u, 0x7Fu, 0xFEu, 0xA5u, 0x5Au, 0xC3u, 0x3Cu }
+    };
+    static const uint32_t values[ 4 ] = { 0x00000000u, 0xFFFFFFFFu, 0x9E3779B9u, 0x61C88646u };
+    uint8_t read = TRUE;
+    uint8_t sign = TRUE;
+    uint8_t wrote = TRUE;
+    uint8_t aligned = TRUE;
+    uint32_t p = 0;
+    uint32_t bit = 0;
+    uint32_t width = 0;
+
+    printf ( "bit fields, every place and width against a bit at a time\n" );
+
+    for ( p = 0; p < 4u; ++p )
+    {
+        for ( bit = 0; bit <= 32u; ++bit )
+        {
+            for ( width = 0; width <= 32u; ++width )
+            {
+                const uint8_t* const from = patterns[ p ];
+                uint32_t mask = ( width == 32u ) ? 0xFFFFFFFFu : ( ( 1u << width ) - 1u );
+                uint32_t be = fieldAt ( from, bit, width, TRUE );
+                uint32_t le = fieldAt ( from, bit, width, FALSE );
+                uint8_t bufferBe[ BITS_SIZE ];
+                uint8_t bufferLe[ BITS_SIZE ];
+                uint32_t i = 0;
+
+                if ( ( packGetBitsU32be ( from, bit, ( uint8_t ) width ) != be ) ||
+                     ( packGetBitsU32le ( from, bit, ( uint8_t ) width ) != le ) )
+                {
+                    read = FALSE;
+                }
+                else if ( ( packGetBitsI32be ( from, bit, ( uint8_t ) width ) != signedOf ( be, width ) ) ||
+                          ( packGetBitsI32le ( from, bit, ( uint8_t ) width ) != signedOf ( le, width ) ) )
+                {
+                    sign = FALSE;
+                }
+                else
+                {
+                    /* Intentionally blank. */
+                }
+
+                for ( i = 0; i < BITS_SIZE; ++i )
+                {
+                    bufferBe[ i ] = from[ i ];
+                    bufferLe[ i ] = from[ i ];
+                }
+
+                packPutBitsU32be ( bufferBe, bit, ( uint8_t ) width, values[ p ] );
+                packPutBitsU32le ( bufferLe, bit, ( uint8_t ) width, values[ p ] );
+
+                if ( ( fieldAt ( bufferBe, bit, width, TRUE ) != ( values[ p ] & mask ) ) ||
+                     ( fieldAt ( bufferLe, bit, width, FALSE ) != ( values[ p ] & mask ) ) )
+                {
+                    wrote = FALSE;
+                }
+                else
+                {
+                    /* Intentionally blank. */
+                }
+
+                /* And every bit outside the field is the one that was there. */
+                for ( i = 0; i < ( BITS_SIZE * 8u ); ++i )
+                {
+                    if ( ( ( i < bit ) || ( i >= ( bit + width ) ) ) &&
+                         ( ( bitAt ( bufferBe, i, TRUE ) != bitAt ( from, i, TRUE ) ) ||
+                           ( bitAt ( bufferLe, i, FALSE ) != bitAt ( from, i, FALSE ) ) ) )
+                    {
+                        wrote = FALSE;
+                    }
+                    else
+                    {
+                        /* Intentionally blank. */
+                    }
+                }
+            }
+        }
+
+        /* On a byte boundary these are the readers the module already had. */
+        for ( bit = 0; bit <= 4u; ++bit )
+        {
+            const uint8_t* const from = patterns[ p ];
+
+            if ( ( packGetBitsU32be ( from, bit * 8u, 16u ) != packGetU16be ( from, bit ) ) ||
+                 ( packGetBitsU32le ( from, bit * 8u, 16u ) != packGetU16le ( from, bit ) ) ||
+                 ( packGetBitsI32be ( from, bit * 8u, 24u ) != packGetI24be ( from, bit ) ) ||
+                 ( packGetBitsI32le ( from, bit * 8u, 24u ) != packGetI24le ( from, bit ) ) ||
+                 ( packGetBitsI32be ( from, bit * 8u, 32u ) != packGetI32be ( from, bit ) ) ||
+                 ( packGetBitsI32le ( from, bit * 8u, 32u ) != packGetI32le ( from, bit ) ) )
+            {
+                aligned = FALSE;
+            }
+            else
+            {
+                /* Intentionally blank. */
+            }
+        }
+    }
+
+    check ( "every unsigned read is the bits at that place", read );
+    check ( "every signed read is the same bits sign extended", sign );
+    check ( "every write puts the value there and changes no other bit", wrote );
+    check ( "on a byte boundary they agree with the whole byte readers", aligned );
+}
+
+/* A field that ends on the last bit of a buffer must not touch the byte after
+   it. Only the address sanitizer sees a read do that, so the buffers are
+   allocated at exactly the size the field needs. */
+static void bitsBoundsCase ( void )
+{
+    uint8_t ok = TRUE;
+    uint32_t bit = 0;
+    uint32_t width = 0;
+
+    printf ( "bit fields at the end of a buffer\n" );
+
+    for ( bit = 0; bit < 8u; ++bit )
+    {
+        for ( width = 1; width <= 32u; ++width )
+        {
+            uint32_t size = ( bit + width + 7u ) / 8u;
+            uint8_t* tight = ( uint8_t* ) malloc ( size );
+
+            if ( tight == NULL )
+            {
+                ok = FALSE;
+            }
+            else
+            {
+                memset ( tight, 0xFF, size );
+                packPutBitsU32be ( tight, bit, ( uint8_t ) width, 0u );
+                ok = ( packGetBitsU32be ( tight, bit, ( uint8_t ) width ) == 0u ) ? ok : FALSE;
+                packPutBitsU32le ( tight, bit, ( uint8_t ) width, 1u );
+                ok = ( packGetBitsU32le ( tight, bit, ( uint8_t ) width ) == 1u ) ? ok : FALSE;
+                free ( tight );
+            }
+        }
+    }
+
+    check ( "a field reads back from a buffer with no byte to spare", ok );
+}
+
 int main ( void )
 {
     readUnsignedCase ( );
@@ -263,6 +495,12 @@ int main ( void )
     writeCase ( );
     printf ( "\n" );
     roundTripCase ( );
+    printf ( "\n" );
+    bitsHandCase ( );
+    printf ( "\n" );
+    bitsSweepCase ( );
+    printf ( "\n" );
+    bitsBoundsCase ( );
 
     printf ( "\n" );
 

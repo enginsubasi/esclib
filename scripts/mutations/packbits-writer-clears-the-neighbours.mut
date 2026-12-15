@@ -1,0 +1,11 @@
+# what: The writer puts the field into a cleared byte, so whatever shared the byte with it is lost.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/pack/pack.c
+TEST Pack_Test
+--- FIND
+        kept = ( ( uint32_t ) buffer[ place >> 3 ] ) & ~( mask << shift );
+--- REPLACE
+        kept = ( ( uint32_t ) buffer[ place >> 3 ] ) & 0u;
+--- END

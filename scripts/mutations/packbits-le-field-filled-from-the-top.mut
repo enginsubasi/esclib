@@ -1,0 +1,11 @@
+# what: The little endian reader puts each byte above the last one by its own size rather than by how much of the field is done, so a field over three bytes overlaps itself.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/pack/pack.c
+TEST Pack_Test
+--- FIND
+        retVal = retVal | ( ( part & packMask ( take ) ) << done );
+--- REPLACE
+        retVal = retVal | ( ( part & packMask ( take ) ) << ( ( done == 0u ) ? 0u : take ) );
+--- END

@@ -1,0 +1,11 @@
+# what: The big endian reader takes the field from the bottom of the byte rather than from where it starts, so two samples sharing a byte swap their halves.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/pack/pack.c
+TEST Pack_Test
+--- FIND
+        part = ( ( uint32_t ) buffer[ place >> 3 ] ) >> ( 8u - offset - take );
+--- REPLACE
+        part = ( ( uint32_t ) buffer[ place >> 3 ] ) >> offset;
+--- END

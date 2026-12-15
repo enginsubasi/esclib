@@ -3,7 +3,7 @@
   *
   * @file      pack.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.0
+  * @version   0.2.0
   * @date      15/09/2026
   *
   * @brief     Multi byte values to and from a byte buffer, either endianness.
@@ -13,6 +13,9 @@
   *
   * @par History
   * 15/09/2026 Created. @n
+  * 15/12/2026 packPutBitsU32be, packPutBitsU32le, packGetBitsU32be, @n
+  *            packGetBitsU32le, packGetBitsI32be and packGetBitsI32le @n
+  *            added, for fields that are not whole bytes. @n
   *
   * @note      This is the line every protocol in this tree leaves to its
   *            caller. comstxetx hands over a payload of bytes and comat a
@@ -52,6 +55,33 @@
   *            site passes correctly buys nothing. The index is a byte offset,
   *            and the value occupies index through index plus its width minus
   *            one.
+  *
+  * @note      The Bits functions take a **bit offset** and a width of one to
+  *            thirty two, for a field that is not a whole number of bytes or
+  *            does not start on one: two twelve bit samples packed into three
+  *            bytes, an eighteen or twenty bit converter, a CAN signal. be and
+  *            le here name the order of the bits and not only of the bytes, and
+  *            the two go together in every format that uses them.
+  *
+  *                be  bit 0 is the top bit of the first byte, and the field
+  *                    travels top bit first. A converter shifting out on SPI.
+  *                le  bit 0 is the bottom bit of the first byte, and the field
+  *                    travels bottom bit first. A CAN signal in Intel order, a
+  *                    USB HID report.
+  *
+  *            On a byte boundary and at 16, 24 or 32 bits they agree with the
+  *            readers above, which are what to use there. A Motorola CAN
+  *            signal is be, but a DBC file numbers its bits another way: from
+  *            the bottom of each byte, and giving the field's top bit. From
+  *            that start bit s, the offset here is s with its low three bits
+  *            inverted, s ^ 7.
+  *
+  * @note      They go a byte at a time, so they touch the bytes the field
+  *            occupies and no other. The usual short version reads four or five
+  *            bytes and shifts, which is fine until the field is the last thing
+  *            in the buffer. A writer leaves every bit outside the field alone,
+  *            and ignores any bit of the value above the width, so a negative
+  *            value goes in through a cast here as well.
   *
   ******************************************************************************
   */
@@ -397,4 +427,233 @@ int32_t packGetI24le ( const uint8_t* const buffer, uint32_t index )
     }
 
     return ( retVal );
+}
+
+/**
+ * @brief   Builds a mask of the lowest bits of a word.
+ * @param[in] width  How many, 0 to 32.
+ * @return  That many ones, at the bottom.
+ * @note    Thirty two is on its own because shifting a 32 bit word by its full
+ *          width is undefined, and gives one rather than zero on an x86.
+ */
+static uint32_t packMask ( uint32_t width )
+{
+    uint32_t retVal = 0xFFFFFFFFu;
+
+    if ( width < 32u )
+    {
+        retVal = ( ( ( uint32_t ) 1u ) << width ) - 1u;
+    }
+    else
+    {
+        /* Intentionally blank */
+    }
+
+    return ( retVal );
+}
+
+/**
+ * @brief   Works out how many bits of a field one byte holds.
+ * @param[in] offset  Where in the byte the field goes on, 0 to 7.
+ * @param[in] left    How many bits of the field are still to come.
+ * @return  The smaller of what the byte has from there and what is left.
+ */
+static uint32_t packTake ( uint32_t offset, uint32_t left )
+{
+    uint32_t retVal = 8u - offset;
+
+    if ( retVal > left )
+    {
+        retVal = left;
+    }
+    else
+    {
+        /* Intentionally blank */
+    }
+
+    return ( retVal );
+}
+
+/**
+ * @brief   Sign extends a field.
+ * @param[in] raw    The field, in the low bits.
+ * @param[in] width  How many bits it has, 0 to 32.
+ * @return  The value.
+ * @note    The distance below minus one is taken in unsigned arithmetic, where
+ *          it always fits, and only then negated. That is the subtraction the
+ *          readers above do, in a form that needs no int64_t at any width.
+ */
+static int32_t packSignExtend ( uint32_t raw, uint32_t width )
+{
+    int32_t retVal = 0;
+    uint32_t mask = packMask ( width );
+
+    if ( raw > ( mask >> 1 ) )
+    {
+        retVal = -( ( int32_t ) ( mask - raw ) ) - 1;
+    }
+    else
+    {
+        retVal = ( int32_t ) raw;
+    }
+
+    return ( retVal );
+}
+
+/**
+ * @brief   Writes a field of up to 32 bits, most significant bit first.
+ * @param[in,out] buffer    Destination buffer. Bits outside the field are kept.
+ * @param[in]     bitIndex  Offset of the field's top bit, counted from the top
+ *                          bit of the first byte.
+ * @param[in]     width     Bits in the field, 1 to 32. Zero writes nothing.
+ * @param[in]     value     Value to write. Bits above width are ignored.
+ * @note    This reads before it writes, unlike the whole byte writers, so the
+ *          buffer has to hold something. Clear it once before filling it.
+ */
+void packPutBitsU32be ( uint8_t* const buffer, uint32_t bitIndex, uint8_t width, uint32_t value )
+{
+    uint32_t place = bitIndex;
+    uint32_t left = width;
+    uint32_t offset = 0u;
+    uint32_t take = 0u;
+    uint32_t shift = 0u;
+    uint32_t mask = 0u;
+    uint32_t kept = 0u;
+
+    while ( left > 0u )
+    {
+        offset = place & 7u;
+        take = packTake ( offset, left );
+        shift = 8u - offset - take;
+        mask = packMask ( take );
+        left = left - take;
+
+        kept = ( ( uint32_t ) buffer[ place >> 3 ] ) & ~( mask << shift );
+        buffer[ place >> 3 ] = ( uint8_t ) ( kept | ( ( ( value >> left ) & mask ) << shift ) );
+
+        place = place + take;
+    }
+}
+
+/**
+ * @brief   Writes a field of up to 32 bits, least significant bit first.
+ * @param[in,out] buffer    Destination buffer. Bits outside the field are kept.
+ * @param[in]     bitIndex  Offset of the field's bottom bit, counted from the
+ *                          bottom bit of the first byte.
+ * @param[in]     width     Bits in the field, 1 to 32. Zero writes nothing.
+ * @param[in]     value     Value to write. Bits above width are ignored.
+ */
+void packPutBitsU32le ( uint8_t* const buffer, uint32_t bitIndex, uint8_t width, uint32_t value )
+{
+    uint32_t place = bitIndex;
+    uint32_t left = width;
+    uint32_t rest = value;
+    uint32_t offset = 0u;
+    uint32_t take = 0u;
+    uint32_t mask = 0u;
+    uint32_t kept = 0u;
+
+    while ( left > 0u )
+    {
+        offset = place & 7u;
+        take = packTake ( offset, left );
+        mask = packMask ( take );
+        left = left - take;
+
+        kept = ( ( uint32_t ) buffer[ place >> 3 ] ) & ~( mask << offset );
+        buffer[ place >> 3 ] = ( uint8_t ) ( kept | ( ( rest & mask ) << offset ) );
+
+        rest = rest >> take;
+        place = place + take;
+    }
+}
+
+/**
+ * @brief   Reads a field of up to 32 bits, most significant bit first.
+ * @param[in] buffer    Source buffer.
+ * @param[in] bitIndex  Offset of the field's top bit, counted from the top bit
+ *                      of the first byte.
+ * @param[in] width     Bits in the field, 1 to 32. Zero reads nothing.
+ * @return  The field, in the low bits. Zero when width is zero.
+ */
+uint32_t packGetBitsU32be ( const uint8_t* const buffer, uint32_t bitIndex, uint8_t width )
+{
+    uint32_t retVal = 0u;
+    uint32_t place = bitIndex;
+    uint32_t left = width;
+    uint32_t offset = 0u;
+    uint32_t take = 0u;
+    uint32_t part = 0u;
+
+    while ( left > 0u )
+    {
+        offset = place & 7u;
+        take = packTake ( offset, left );
+
+        part = ( ( uint32_t ) buffer[ place >> 3 ] ) >> ( 8u - offset - take );
+        retVal = ( retVal << take ) | ( part & packMask ( take ) );
+
+        left = left - take;
+        place = place + take;
+    }
+
+    return ( retVal );
+}
+
+/**
+ * @brief   Reads a field of up to 32 bits, least significant bit first.
+ * @param[in] buffer    Source buffer.
+ * @param[in] bitIndex  Offset of the field's bottom bit, counted from the
+ *                      bottom bit of the first byte.
+ * @param[in] width     Bits in the field, 1 to 32. Zero reads nothing.
+ * @return  The field, in the low bits. Zero when width is zero.
+ */
+uint32_t packGetBitsU32le ( const uint8_t* const buffer, uint32_t bitIndex, uint8_t width )
+{
+    uint32_t retVal = 0u;
+    uint32_t place = bitIndex;
+    uint32_t done = 0u;
+    uint32_t offset = 0u;
+    uint32_t take = 0u;
+    uint32_t part = 0u;
+
+    while ( done < width )
+    {
+        offset = place & 7u;
+        take = packTake ( offset, width - done );
+
+        part = ( ( uint32_t ) buffer[ place >> 3 ] ) >> offset;
+        retVal = retVal | ( ( part & packMask ( take ) ) << done );
+
+        done = done + take;
+        place = place + take;
+    }
+
+    return ( retVal );
+}
+
+/**
+ * @brief   Reads a signed field of up to 32 bits, most significant bit first.
+ * @param[in] buffer    Source buffer.
+ * @param[in] bitIndex  Offset of the field's top bit, counted from the top bit
+ *                      of the first byte.
+ * @param[in] width     Bits in the field, 1 to 32.
+ * @return  The field, sign extended from its own top bit.
+ */
+int32_t packGetBitsI32be ( const uint8_t* const buffer, uint32_t bitIndex, uint8_t width )
+{
+    return ( packSignExtend ( packGetBitsU32be ( buffer, bitIndex, width ), width ) );
+}
+
+/**
+ * @brief   Reads a signed field of up to 32 bits, least significant bit first.
+ * @param[in] buffer    Source buffer.
+ * @param[in] bitIndex  Offset of the field's bottom bit, counted from the
+ *                      bottom bit of the first byte.
+ * @param[in] width     Bits in the field, 1 to 32.
+ * @return  The field, sign extended from its own top bit.
+ */
+int32_t packGetBitsI32le ( const uint8_t* const buffer, uint32_t bitIndex, uint8_t width )
+{
+    return ( packSignExtend ( packGetBitsU32le ( buffer, bitIndex, width ), width ) );
 }
