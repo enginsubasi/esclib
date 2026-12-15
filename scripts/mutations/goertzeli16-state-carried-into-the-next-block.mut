@@ -1,0 +1,12 @@
+# what: The state is not cleared at the end of a block, so the next result is a mixture of two.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/filter/goertzel.c
+TEST FirGoertzel_Test
+--- FIND
+        driver->s1 = 0;
+        driver->s2 = 0;
+--- REPLACE
+        driver->s2 = 0;
+--- END

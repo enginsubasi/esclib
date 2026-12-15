@@ -1,0 +1,23 @@
+# what: goertzelIsReadyi16 leaves the flag it reports standing, so one block reads as a result for ever.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/filter/goertzel.c
+TEST FirGoertzel_Test
+--- FIND
+uint8_t goertzelIsReadyi16 ( goertzeli16_t* driver )
+{
+    uint8_t retVal = FALSE;
+
+    retVal = driver->ready;
+
+    driver->ready = FALSE;
+--- REPLACE
+uint8_t goertzelIsReadyi16 ( goertzeli16_t* driver )
+{
+    uint8_t retVal = FALSE;
+
+    retVal = driver->ready;
+
+    driver->ready = retVal;
+--- END

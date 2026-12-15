@@ -1,0 +1,11 @@
+# what: A coefficient of exactly minus two is accepted, which is half the sample rate, where a tone is its own alias.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/filter/goertzel.c
+TEST FirGoertzel_Test
+--- FIND
+    if ( ( driver != NULL ) && ( coeff != INT32_MIN ) &&
+--- REPLACE
+    if ( ( driver != NULL ) && ( coeff <= INT32_MAX ) &&
+--- END

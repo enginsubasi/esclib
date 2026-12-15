@@ -1,5 +1,5 @@
 /*
- * Covers fir, its i32 variant, and goertzel.
+ * Covers fir, its i32 variant, goertzel, and its i16 variant.
  *
  * Asserts rather than printing values for a human to compare, so it needs no
  * output.txt and returns non zero on failure.
@@ -11,11 +11,15 @@
  * Every expected value was worked out from the algorithm before the C was run.
  * The fir ones are exact convolutions of small integers, so they are asserted
  * exactly; the goertzel ones come from the normalization the module documents,
- * where a sine of amplitude one reads one whatever the block length.
+ * where a sine of amplitude one reads one whatever the block length. The i16
+ * ones are held against the bin summed straight from its definition in double
+ * precision, at the frequency the integer coefficient really names.
  */
 
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "fir.h"
 #include "goertzel.h"
@@ -615,6 +619,256 @@ static void goertzelResetCase ( void )
             ( uint8_t ) ( goertzelIsReady ( &driver ) == FALSE ) );
 }
 
+/* ---------------------------------------------------------- goertzel i16 */
+
+#define GI_BLOCK_MAX    65536u
+
+static int16_t giSamples[ GI_BLOCK_MAX ];
+
+/* How a caller writes the coefficient: 2 cos ( w ) in Q30. */
+static int32_t giCoeff ( double rate, double frequency )
+{
+    return ( ( int32_t ) ( 2.0 * cos ( ( 2.0 * 3.14159265358979 * frequency ) / rate ) *
+                            1073741824.0 ) );
+}
+
+static void giTone ( double rate, double frequency, double amplitude, double dc, uint32_t length )
+{
+    uint32_t i = 0;
+
+    for ( i = 0; i < length; ++i )
+    {
+        giSamples[ i ] = ( int16_t ) floor ( dc + ( amplitude *
+                cos ( ( ( 2.0 * 3.14159265358979 * frequency * ( double ) i ) / rate ) + 0.7 ) ) + 0.5 );
+    }
+}
+
+/* Feeds giSamples and gives how far the reading is from the definition. */
+static double giError ( goertzeli16_t* driver, int32_t coeff, uint32_t length )
+{
+    double w = acos ( ( double ) coeff / 2147483648.0 );
+    double re = 0;
+    double im = 0;
+    double want = 0;
+    uint32_t i = 0;
+
+    for ( i = 0; i < length; ++i )
+    {
+        re += ( double ) giSamples[ i ] * cos ( w * ( double ) i );
+        im += ( double ) giSamples[ i ] * sin ( w * ( double ) i );
+
+        goertzelIterationi16 ( driver, giSamples[ i ] );
+    }
+
+    want = ( 2.0 * sqrt ( ( re * re ) + ( im * im ) ) ) / ( double ) length;
+
+    return ( fabs ( ( ( double ) goertzelGetMagnitudei16 ( driver ) / 65536.0 ) - want ) );
+}
+
+static void goertzeli16InitCase ( void )
+{
+    goertzeli16_t driver;
+    goertzeli16_t before;
+
+    printf ( "goertzelIniti16\n" );
+
+    memset ( &driver, 0xA5, sizeof ( driver ) );
+    memcpy ( &before, &driver, sizeof ( driver ) );
+
+    check ( "a NULL driver is rejected",
+            ( uint8_t ) ( goertzelIniti16 ( NULL, 0, 100u ) == FALSE ) );
+    check ( "a block of zero and of one is rejected",
+            ( uint8_t ) ( ( goertzelIniti16 ( &driver, 0, 0u ) == FALSE ) &&
+                          ( goertzelIniti16 ( &driver, 0, 1u ) == FALSE ) ) );
+    check ( "a block past 65536 is rejected, the state could overflow",
+            ( uint8_t ) ( goertzelIniti16 ( &driver, 0, GI_BLOCK_MAX + 1u ) == FALSE ) );
+    check ( "a coefficient of exactly minus two is half the sample rate, and rejected",
+            ( uint8_t ) ( goertzelIniti16 ( &driver, INT32_MIN, 100u ) == FALSE ) );
+    check ( "and the driver was left alone",
+            ( uint8_t ) ( memcmp ( &before, &driver, sizeof ( driver ) ) == 0 ) );
+
+    check ( "the shortest and the longest block are accepted",
+            ( uint8_t ) ( ( goertzelIniti16 ( &driver, 0, 2u ) == TRUE ) &&
+                          ( goertzelIniti16 ( &driver, 0, GI_BLOCK_MAX ) == TRUE ) ) );
+    check ( "nothing is reported before the first block",
+            ( uint8_t ) ( ( goertzelIsReadyi16 ( &driver ) == FALSE ) &&
+                          ( goertzelGetPoweri16 ( &driver ) == 0u ) &&
+                          ( goertzelGetMagnitudei16 ( &driver ) == 0u ) ) );
+
+    /* Over a poisoned driver, so a word Init forgot is not a lucky zero. */
+    memset ( &driver, 0xA5, sizeof ( driver ) );
+    giTone ( 8000.0, 1000.0, 100.0, 0.0, 80u );
+    check ( "init over a poisoned driver",
+            goertzelIniti16 ( &driver, giCoeff ( 8000.0, 1000.0 ), 80u ) );
+    check ( "measures the first block right",
+            ( uint8_t ) ( giError ( &driver, giCoeff ( 8000.0, 1000.0 ), 80u ) < 0.001 ) );
+}
+
+static void goertzeli16MeasureCase ( void )
+{
+    goertzeli16_t driver;
+    uint64_t power = 0;
+    uint32_t magnitude = 0;
+    uint32_t i = 0;
+    uint8_t ok = TRUE;
+
+    static const struct
+    {
+        double rate;
+        double frequency;
+        double amplitude;
+        double dc;
+        uint32_t length;
+        double tolerance;
+    } cases[ ] =
+    {
+        /* Full scale, a DTMF row and column, above and below a quarter rate. */
+        { 8000.0, 697.0, 30000.0, 0.0, 205u, 0.001 },
+        { 8000.0, 1633.0, 30000.0, 0.0, 205u, 0.001 },
+        { 8000.0, 3999.0, 10.0, 2048.0, 8000u, 0.001 },
+        { 8000.0, 3500.0, 1000.0, -5000.0, 800u, 0.001 },
+        /*
+         * Mains at a fast sample rate on a converter biased to mid scale.
+         * The coefficient is 1.998 and a Q16 one is out by up to ten percent.
+         */
+        { 8000.0, 50.0, 10.0, 2048.0, 1600u, 0.001 },
+        /* One count of signal on twenty thousand of dc. */
+        { 8000.0, 50.0, 1.0, 20000.0, 1600u, 0.001 },
+        { 48000.0, 50.0, 10.0, 2048.0, 9600u, 0.001 },
+        /* Nothing at all at the frequency asked for. */
+        { 8000.0, 1000.0, 0.0, 12345.0, 800u, 0.001 },
+        /* A quarter of the rate, where the sine is one and twice it is the
+           two that Q30 has no positive way to write. */
+        { 8000.0, 2000.0, 30000.0, 0.0, 800u, 0.001 },
+        /* One cycle in the longest block there is. */
+        { 65536.0, 1.0, 30000.0, 0.0, 65536u, 0.5 }
+    };
+
+    printf ( "goertzel i16 against the bin from its definition\n" );
+
+    for ( i = 0; i < ( sizeof ( cases ) / sizeof ( cases[ 0 ] ) ); ++i )
+    {
+        int32_t coeff = giCoeff ( cases[ i ].rate, cases[ i ].frequency );
+        double error = 0;
+
+        giTone ( cases[ i ].rate, cases[ i ].frequency, cases[ i ].amplitude,
+                    cases[ i ].dc, cases[ i ].length );
+
+        ok = goertzelIniti16 ( &driver, coeff, cases[ i ].length );
+        error = giError ( &driver, coeff, cases[ i ].length );
+
+        if ( ( ok == FALSE ) || ( error > cases[ i ].tolerance ) )
+        {
+            printf ( "        case %lu is out by %g\n", ( unsigned long ) i, error );
+            ok = FALSE;
+        }
+        else
+        {
+            /* Intentionally blank. */
+        }
+
+        check ( "a tone reads what its bin is", ok );
+    }
+
+    /* Power is what a threshold is compared with, and the root is of it. */
+    giTone ( 8000.0, 1000.0, 1200.0, 0.0, 800u );
+    ( void ) goertzelIniti16 ( &driver, giCoeff ( 8000.0, 1000.0 ), 800u );
+    ( void ) giError ( &driver, giCoeff ( 8000.0, 1000.0 ), 800u );
+    power = goertzelGetPoweri16 ( &driver );
+    magnitude = goertzelGetMagnitudei16 ( &driver );
+    check ( "the magnitude is the root of the power, rounded down",
+            ( uint8_t ) ( ( ( ( uint64_t ) magnitude * magnitude ) <= power ) &&
+                          ( ( ( uint64_t ) ( magnitude + 1u ) * ( magnitude + 1u ) ) > power ) ) );
+    check ( "and a threshold squared once compares with the power",
+            ( uint8_t ) ( ( power > ( ( uint64_t ) ( 1199u * 65536u ) * ( 1199u * 65536u ) ) ) &&
+                          ( power < ( ( uint64_t ) ( 1201u * 65536u ) * ( 1201u * 65536u ) ) ) ) );
+}
+
+static void goertzeli16RangeCase ( void )
+{
+    goertzeli16_t driver;
+    uint32_t i = 0;
+
+    printf ( "goertzel i16 at the ends of its range\n" );
+
+    /*
+     * The largest state there is: the longest block, the largest sample and a
+     * coefficient one step below two, which accumulates twice over. It comes
+     * to 2^61.5 of the 2^63 the word holds.
+     */
+    for ( i = 0; i < GI_BLOCK_MAX; ++i )
+    {
+        giSamples[ i ] = INT16_MIN;
+    }
+
+    check ( "init at the top of the coefficient",
+            goertzelIniti16 ( &driver, INT32_MAX, GI_BLOCK_MAX ) );
+    check ( "the largest state there is still reads its bin",
+            ( uint8_t ) ( giError ( &driver, INT32_MAX, GI_BLOCK_MAX ) < 1.0 ) );
+
+    /* Two samples of it is the largest power, 2^32 short of wrapping. */
+    check ( "init at the top with the shortest block",
+            goertzelIniti16 ( &driver, INT32_MAX, 2u ) );
+    check ( "the largest power there is does not wrap",
+            ( uint8_t ) ( giError ( &driver, INT32_MAX, 2u ) < 0.001 ) );
+
+    /* The same at the other end, where the sample has to alternate. */
+    for ( i = 0; i < GI_BLOCK_MAX; i += 2u )
+    {
+        giSamples[ i ] = INT16_MAX;
+    }
+
+    check ( "init at the bottom of the coefficient",
+            goertzelIniti16 ( &driver, -INT32_MAX, GI_BLOCK_MAX ) );
+    check ( "and the alternating end reads its bin",
+            ( uint8_t ) ( giError ( &driver, -INT32_MAX, GI_BLOCK_MAX ) < 1.0 ) );
+}
+
+static void goertzeli16BlockCase ( void )
+{
+    goertzeli16_t driver;
+    int32_t coeff = giCoeff ( 8000.0, 1000.0 );
+    uint32_t i = 0;
+
+    printf ( "goertzel i16 blocks\n" );
+
+    check ( "Init", goertzelIniti16 ( &driver, coeff, 80u ) );
+
+    for ( i = 0; i < 79u; ++i )
+    {
+        goertzelIterationi16 ( &driver, 1 );
+    }
+
+    check ( "one sample short of a block, nothing is ready",
+            ( uint8_t ) ( goertzelIsReadyi16 ( &driver ) == FALSE ) );
+
+    goertzelIterationi16 ( &driver, 1 );
+    check ( "the last sample completes it", goertzelIsReadyi16 ( &driver ) );
+    check ( "and reading the flag clears it",
+            ( uint8_t ) ( goertzelIsReadyi16 ( &driver ) == FALSE ) );
+
+    /* Two blocks with no read between them. The second must be its own. */
+    giTone ( 8000.0, 1000.0, 9000.0, 0.0, 80u );
+    ( void ) giError ( &driver, coeff, 80u );
+    giTone ( 8000.0, 1000.0, 200.0, 0.0, 80u );
+    check ( "a missed result costs that result and not the next one",
+            ( uint8_t ) ( giError ( &driver, coeff, 80u ) < 0.001 ) );
+
+    /* Half a block of something else, abandoned. */
+    for ( i = 0; i < 40u; ++i )
+    {
+        goertzelIterationi16 ( &driver, 30000 );
+    }
+
+    goertzelReseti16 ( &driver );
+    check ( "a reset drops the standing result and its flag",
+            ( uint8_t ) ( ( goertzelGetPoweri16 ( &driver ) == 0u ) &&
+                          ( goertzelIsReadyi16 ( &driver ) == FALSE ) ) );
+    check ( "and the abandoned part does not reach the next block",
+            ( uint8_t ) ( giError ( &driver, coeff, 80u ) < 0.001 ) );
+    check ( "which completed on time", goertzelIsReadyi16 ( &driver ) );
+}
+
 int main ( void )
 {
     firCase ( );
@@ -630,6 +884,14 @@ int main ( void )
     goertzelBlockCase ( );
     printf ( "\n" );
     goertzelResetCase ( );
+    printf ( "\n" );
+    goertzeli16InitCase ( );
+    printf ( "\n" );
+    goertzeli16MeasureCase ( );
+    printf ( "\n" );
+    goertzeli16RangeCase ( );
+    printf ( "\n" );
+    goertzeli16BlockCase ( );
 
     printf ( "\n" );
 

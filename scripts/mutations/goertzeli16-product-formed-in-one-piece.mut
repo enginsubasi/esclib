@@ -1,0 +1,11 @@
+# what: The state word is multiplied by the coefficient in one 64 bit product, which overflows as soon as the state passes 2^32 and is right for every quiet or short block.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/filter/goertzel.c
+TEST FirGoertzel_Test
+--- FIND
+    return ( ( high * 4 ) + ( ( low + ( ( int64_t ) 1 << 29 ) ) >> 30 ) );
+--- REPLACE
+    return ( ( int64_t ) ( ( uint64_t ) state * ( uint64_t ) ( int64_t ) factor ) >> 30 );
+--- END

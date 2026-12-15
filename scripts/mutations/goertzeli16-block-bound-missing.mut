@@ -1,0 +1,11 @@
+# what: A block longer than 65536 is accepted, and the state can pass what 64 bits hold.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/filter/goertzel.c
+TEST FirGoertzel_Test
+--- FIND
+            ( blockLength >= 2u ) && ( blockLength <= GOERTZEL_I16_BLOCK_MAX ) )
+--- REPLACE
+            ( blockLength >= 2u ) && ( blockLength != 0u ) )
+--- END

@@ -1,0 +1,11 @@
+# what: A state word is multiplied by the coefficient through its upper half alone, which is what is left when the full product does not fit 64 bits and the low half is not carried separately.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/filter/goertzel.c
+TEST FirGoertzel_Test
+--- FIND
+    low = ( ( int64_t ) ( uint32_t ) state ) * ( int64_t ) factor;
+--- REPLACE
+    low = 0;
+--- END

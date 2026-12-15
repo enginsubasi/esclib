@@ -3,7 +3,7 @@
   *
   * @file      goertzel.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.0
+  * @version   0.2.0
   * @date      15/09/2026
   *
   * @brief     Amplitude of one frequency, measured over a block of samples.
@@ -13,6 +13,9 @@
   *
   * @par History
   * 15/09/2026 Created. @n
+  * 15/12/2026 goertzelIniti16, goertzelIterationi16, goertzelIsReadyi16, @n
+  *            goertzelGetPoweri16, goertzelGetMagnitudei16 and @n
+  *            goertzelReseti16 added, for a part with no FPU. @n
   *
   * @note      This is the other half of biquad's notch. A notch removes a tone
   *            and this measures one: how much 50 Hz is riding on the load cell,
@@ -53,17 +56,60 @@
   *            Picking blockLength to make that ratio an integer costs nothing
   *            and removes the whole effect.
   *
-  * @note      There is no integer variant, and the reason is worth recording
-  *            rather than leaving as an absence. The recurrence itself takes a
-  *            fixed point coefficient as happily as biquad does, but its two
-  *            state words grow with the block: for a tone at the target they
-  *            reach about half the amplitude times the block length, so the
-  *            usable range depends on a parameter the caller chooses at Init
-  *            rather than on a fixed bound. Sizing that honestly, and finding
-  *            an integer square root for the magnitude, is a design rather than
-  *            a transliteration. goertzelGetPower needs no square root, so a
-  *            fixed point variant that reported only power would be the natural
-  *            shape if one is wanted.
+  * @note      The float variant has a limit at low frequencies, and it is the
+  *            coefficient. Near two, single precision has no room to say which
+  *            small angle it means, and both state words grow as one over the
+  *            sine of it. Measured: at 50 Hz sampled at 8 kHz a tone of one
+  *            count on 20000 of dc, over 1600 samples, reads as anything from
+  *            nothing to one depending on its phase, and at 1 Hz sampled at 48
+  *            kHz the coefficient rounds to two exactly, which is dc. Sample
+  *            slower, or take the integer variant.
+  *
+  * @note      The integer variant takes **int16_t**, for rms's reason: the
+  *            type is the precondition. The state after n samples cannot pass
+  *            the largest sample times n ( n + 1 ) / 2, whatever the signal and
+  *            whatever the frequency, because the recurrence weighs a sample k
+  *            steps old by sin ( k w ) / sin ( w ) and that never passes k.
+  *            With samples of 2^15, a block of at most 65536 and sixteen
+  *            fraction bits that is 2^62, so an int64_t holds it and nothing
+  *            has to be checked or scaled while it runs. It stops short of
+  *            that, at 2^61.5, because the smallest angle a Q30 coefficient can
+  *            name is 2^-15 and a block at that angle turns through two
+  *            radians, and the half bit is what lets twice a state word fit as
+  *            well. The block bound is what goertzelIniti16 enforces. A wider
+  *            sample would have to be paid for with a shorter block, which is
+  *            why there is no i32 variant.
+  *
+  * @note      Its coefficient is **Q30 and not Q16**, the one scale in this
+  *            library that is not 65536. 2 cos ( w ) never leaves the range
+  *            from minus two to two, which is exactly what an int32_t holds in
+  *            Q30, and the bits are needed: at 50 Hz sampled at 8 kHz a Q16
+  *            coefficient reads an amplitude of ten on 2048 of dc up to ten
+  *            percent out, depending on the phase, and the Q30 one within a
+  *            hundredth of a percent.
+  *            The last bit moves the frequency measured, by at most
+  *            blockLength / ( 1.3e10 sin ( w ) ) of a bin, which is below a
+  *            hundredth of one anywhere but at a hertz or two.
+  *
+  * @note      As with biquad's and fir's, the coefficient is a constant in
+  *            nearly every use and the compiler works it out:
+  *
+  *                ( int32_t ) ( 2.0 * cos ( w ) * 1073741824.0 )
+  *
+  *            with w two pi times the frequency over the sample rate. A caller
+  *            who has to make it at run time with no FPU can multiply
+  *            cordicCos by 32768, which is the Q16 coefficient above with its
+  *            limits, good for a DTMF tone and not for mains at a fast rate.
+  *
+  * @note      Rounding inside the recurrence is worth at most one Q16 count in
+  *            the result at any frequency: an error made at one step is the
+  *            same as having been handed a sample wrong by that much. The end
+  *            of the block takes the real and imaginary parts apart rather than
+  *            using s1^2 + s2^2 - c s1 s2, whose terms cancel at low
+  *            frequencies and would not fit 64 bits either. The sum of the two
+  *            squares does fit, short of 2^64 by 2^32 with the largest input
+  *            there is, because no angle a Q30 coefficient can name adds even
+  *            two samples quite in phase.
   *
   ******************************************************************************
   */
@@ -79,6 +125,18 @@
  * double routines in with it on a single precision part.
  */
 #define GOERTZEL_PI     3.14159265358979323846f
+
+/*
+ * The longest block the integer variant takes. See the banner for where it
+ * comes from.
+ */
+#define GOERTZEL_I16_BLOCK_MAX  65536u
+
+/* Two in the Q30 the integer coefficient is written in. */
+#define GOERTZEL_Q30_TWO        0x80000000u
+
+/* One in the Q16 the integer state carries. */
+#define GOERTZEL_Q16_ONE        65536
 
 /**
  * @brief   Initializes the detector for one frequency and block length.
@@ -276,5 +334,255 @@ void goertzelReset ( goertzel_t* driver )
     driver->s2 = 0.0f;
     driver->power = 0.0f;
     driver->count = 0;
+    driver->ready = FALSE;
+}
+
+/**
+ * @brief   Integer square root, rounded down.
+ * @param[in] value  Value to take the root of.
+ * @return  The largest integer whose square does not exceed value.
+ * @note    This is rampSquareRoot duplicated, for the reason interp.c
+ *          duplicates searchUpperBound's bracketing loop.
+ */
+static uint32_t goertzelSquareRoot ( uint64_t value )
+{
+    uint64_t root = 0u;
+    uint64_t rest = value;
+    uint64_t bit = ( ( uint64_t ) 1 ) << 62;
+
+    while ( bit != 0u )
+    {
+        if ( rest >= ( root + bit ) )
+        {
+            rest = rest - ( root + bit );
+            root = ( root >> 1 ) + bit;
+        }
+        else
+        {
+            root = root >> 1;
+        }
+
+        bit = bit >> 2;
+    }
+
+    return ( ( uint32_t ) root );
+}
+
+/**
+ * @brief   Multiplies a state word by a Q30 factor.
+ * @param[in] state   State word.
+ * @param[in] factor  Q30 factor, minus two included.
+ * @return  The product in the scale of state, rounded to nearest.
+ * @note    The full product needs 94 bits, so the two halves of the state word
+ *          are multiplied on their own. Each half's product fits 64 bits, and
+ *          the sum is at most twice a state word, which the banner's bound
+ *          leaves room for.
+ * @note    Relies on an arithmetic right shift of a negative value, which
+ *          every compiler this library is built with gives.
+ */
+static int64_t goertzelScale ( int64_t state, int32_t factor )
+{
+    int64_t high = 0;
+    int64_t low = 0;
+
+    high = ( state >> 32 ) * ( int64_t ) factor;
+    low = ( ( int64_t ) ( uint32_t ) state ) * ( int64_t ) factor;
+
+    return ( ( high * 4 ) + ( ( low + ( ( int64_t ) 1 << 29 ) ) >> 30 ) );
+}
+
+/**
+ * @brief   Takes the magnitude of a signed word.
+ * @param[in] value  Value, never the most negative one.
+ * @return  Its distance from zero.
+ */
+static uint64_t goertzelMagnitude ( int64_t value )
+{
+    uint64_t retVal = 0u;
+
+    if ( value < 0 )
+    {
+        retVal = ( uint64_t ) ( -value );
+    }
+    else
+    {
+        retVal = ( uint64_t ) value;
+    }
+
+    return ( retVal );
+}
+
+/**
+ * @brief   Initializes the integer detector for one frequency and block
+ *          length.
+ * @param[out] driver       Detector state to initialize.
+ * @param[in]  coeff        Twice the cosine of the angle the tone turns in one
+ *                          sample, in Q30. The banner gives the line.
+ * @param[in]  blockLength  Samples per measurement, 2 to 65536.
+ * @return  TRUE on success, FALSE when driver is NULL, when blockLength is out
+ *          of that range, or when coeff is exactly minus two.
+ * @note    Minus two is half the sample rate, which goertzelInit rejects for
+ *          being its own alias. Two, which is dc, cannot be written in Q30 and
+ *          so needs no check.
+ * @note    The sine the block end needs is worked out here from the
+ *          coefficient, so a caller cannot hand in a pair that disagree.
+ */
+uint8_t goertzelIniti16 ( goertzeli16_t* driver, int32_t coeff, uint32_t blockLength )
+{
+    uint8_t retVal = FALSE;
+    uint32_t below = 0u;
+    uint32_t above = 0u;
+
+    if ( ( driver != NULL ) && ( coeff != INT32_MIN ) &&
+            ( blockLength >= 2u ) && ( blockLength <= GOERTZEL_I16_BLOCK_MAX ) )
+    {
+        driver->coeff = coeff;
+
+        /*
+         * 4 sin^2 is 4 - ( 2 cos )^2, which factors into two less the
+         * coefficient times two plus it. Both are exact, and their product is
+         * Q60, so its root is twice the sine in Q30. It is kept negative
+         * because at a quarter of the sample rate it is exactly two, which
+         * Q30 can only write with that sign, and only its square is ever used.
+         */
+        below = GOERTZEL_Q30_TWO - ( uint32_t ) coeff;
+        above = GOERTZEL_Q30_TWO + ( uint32_t ) coeff;
+        driver->sine = ( int32_t ) ( -( int64_t ) goertzelSquareRoot (
+                                ( uint64_t ) below * ( uint64_t ) above ) );
+
+        driver->blockLength = blockLength;
+
+        goertzelReseti16 ( driver );
+
+        retVal = TRUE;
+    }
+    else
+    {
+        retVal = FALSE;
+    }
+
+    return ( retVal );
+}
+
+/**
+ * @brief   Turns a completed block's state into its power.
+ * @param[in,out] driver  Detector state.
+ * @note    Kept apart from goertzelIterationi16 so the per sample path is
+ *          plainly the few lines it is.
+ */
+static void goertzelFinishi16 ( goertzeli16_t* driver )
+{
+    uint64_t re = 0u;
+    uint64_t im = 0u;
+
+    /*
+     * The bin is s1 - s2 ( cos - j sin ), and twice it over the block length
+     * is the amplitude, in the Q16 the state carries. Twice is what the
+     * coefficient and the stored sine hold already.
+     */
+    re = goertzelMagnitude ( ( driver->s1 * 2 ) - goertzelScale ( driver->s2, driver->coeff ) );
+    im = goertzelMagnitude ( goertzelScale ( driver->s2, driver->sine ) );
+
+    re = re / driver->blockLength;
+    im = im / driver->blockLength;
+
+    driver->power = ( re * re ) + ( im * im );
+}
+
+/**
+ * @brief   Feeds one sample into the integer detector.
+ * @param[in,out] driver   Detector state.
+ * @param[in]     newData  New sample.
+ * @note    Two multiplies and a few 64 bit additions. The divides are at the
+ *          block end.
+ * @note    The block completes and reloads in here, as in goertzelIteration.
+ */
+void goertzelIterationi16 ( goertzeli16_t* driver, int16_t newData )
+{
+    int64_t s0 = 0;
+
+    s0 = goertzelScale ( driver->s1, driver->coeff ) - driver->s2;
+    s0 = s0 + ( ( int64_t ) newData * GOERTZEL_Q16_ONE );
+
+    driver->s2 = driver->s1;
+    driver->s1 = s0;
+
+    ++driver->count;
+
+    if ( driver->count >= driver->blockLength )
+    {
+        goertzelFinishi16 ( driver );
+
+        driver->s1 = 0;
+        driver->s2 = 0;
+        driver->count = 0u;
+        driver->ready = TRUE;
+    }
+    else
+    {
+        /* Intentionally blank */
+    }
+}
+
+/**
+ * @brief   Reports whether a block has completed since this was last called,
+ *          and clears the flag.
+ * @param[in,out] driver  Detector state.
+ * @return  TRUE when a new result is waiting, FALSE otherwise.
+ * @note    Writes to the driver, as goertzelIsReady does.
+ */
+uint8_t goertzelIsReadyi16 ( goertzeli16_t* driver )
+{
+    uint8_t retVal = FALSE;
+
+    retVal = driver->ready;
+
+    driver->ready = FALSE;
+
+    return ( retVal );
+}
+
+/**
+ * @brief   Gets the power of the measured frequency in the last completed
+ *          block.
+ * @param[in] driver  Detector state.
+ * @return  Squared amplitude in Q32, which is the square of the Q16 amplitude.
+ * @note    The one to compare with a threshold, and here the difference is a
+ *          64 bit root. The threshold is the wanted amplitude in Q16, squared
+ *          once as a uint64_t.
+ * @note    Zero until the first block completes.
+ */
+uint64_t goertzelGetPoweri16 ( const goertzeli16_t* const driver )
+{
+    return ( driver->power );
+}
+
+/**
+ * @brief   Gets the amplitude of the measured frequency in the last completed
+ *          block.
+ * @param[in] driver  Detector state.
+ * @return  Amplitude in Q16 of the sample's units, rounded down.
+ * @note    Unsigned because it is never negative and because a full scale
+ *          sample gives up to 65536, which int32_t cannot hold in Q16.
+ * @note    The root is taken on every call, for goertzelGetMagnitude's reason.
+ * @note    Zero until the first block completes.
+ */
+uint32_t goertzelGetMagnitudei16 ( const goertzeli16_t* const driver )
+{
+    return ( goertzelSquareRoot ( driver->power ) );
+}
+
+/**
+ * @brief   Abandons the block in progress and starts a new one.
+ * @param[in,out] driver  Detector state.
+ * @note    Drops the standing result and its flag too, as goertzelReset does
+ *          and for its reason.
+ */
+void goertzelReseti16 ( goertzeli16_t* driver )
+{
+    driver->s1 = 0;
+    driver->s2 = 0;
+    driver->power = 0u;
+    driver->count = 0u;
     driver->ready = FALSE;
 }

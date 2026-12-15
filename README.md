@@ -55,7 +55,7 @@ An `i32`/`u32` suffix on a function name selects the variant.
 | `deadband` | Holds the output still until the input really moves. | `i32` `u32` |
 | `alphabeta` | Estimates position *and* velocity from position alone. | `i32` (Q16) |
 | `fir` | Shapes a response from caller-supplied taps, with linear phase no IIR can give. | `i32` (Q16) |
-| `goertzel` | Does not filter — measures how much of one frequency is present. | — |
+| `goertzel` | Does not filter — measures how much of one frequency is present. | `i16` (Q30 coefficient, Q16 results) |
 | `rms` | Does not filter either — measures how much signal there is over a block: the mean, the RMS, and the RMS with the dc taken out. | `i16` (Q16 results) |
 
 Pick by what is wrong with the signal: noise that averages out wants `maf` or
@@ -70,7 +70,9 @@ IIR can give.
 
 `goertzel` is the other half of `biquad`'s notch: the notch removes a tone, this
 measures one. One bin for two multiplies and two adds a sample, no buffer, which
-beats an FFT whenever the frequency of interest is known in advance.
+beats an FFT whenever the frequency of interest is known in advance. The `i16`
+width is the better of the two at low frequencies as well as the one for a part
+with no FPU, because its coefficient has thirty fraction bits.
 
 `rms` is the third measurement of that kind, and its reason is `statistic`'s
 shape rather than its arithmetic: `statVariance` wants the block in memory, and
@@ -356,7 +358,7 @@ CC=arm-none-eabi-gcc CFLAGS=--specs=nosys.specs LINKONLY=1 sh run_tests.sh
 
 ## Status
 
-Every module has a test, every one of the 404 exported symbols is referenced
+Every module has a test, every one of the 410 exported symbols is referenced
 by at least one of them, and every line of every module runs in one, which
 `sh scripts/coverage.sh` gates on. There are no reserved names and no stubs
 left: `comgenbuf`, `matrixlib`, `comsafe` and `comsec` were placeholders from
@@ -364,9 +366,9 @@ left: `comgenbuf`, `matrixlib`, `comsafe` and `comsec` were placeholders from
 take bytes from a link are also fuzzed, under the address sanitizer in CI, for
 bounds, for what they hand back, and for recovery after noise.
 
-One hundred and eighty-nine mutations reintroduce a known defect each and require
+One hundred and ninety-seven mutations reintroduce a known defect each and require
 the test or gate that pins it to fail; `sh scripts/mutate.sh` runs them and CI gates on
-the result. The whole library is 26 kB of code across 47 modules on a Cortex-M0
+the result. The whole library is 27 kB of code across 47 modules on a Cortex-M0
 at `-Os`, which `sh scripts/size.sh` measures, and **zero bytes of RAM** — no
 module holds static state, and `sh scripts/check.sh` checks that rather than
 taking it on trust. The stack is the other half of the same promise: the

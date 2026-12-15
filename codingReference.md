@@ -148,7 +148,8 @@ cast the qualifier away.
     float mathFindMax ( const float* const array, uint32_t length );
 
 Accessors that only read take a const driver. bininpGetRisingValue,
-bininpGetFallingValue, goertzelIsReady, rmsIsReady and rmsIsReadyi16 do not:
+bininpGetFallingValue, goertzelIsReady, goertzelIsReadyi16, rmsIsReady and
+rmsIsReadyi16 do not:
 each clears the flag it reports, so each is genuinely in,out.
 
 ## Doxygen Comments
@@ -180,7 +181,7 @@ each clears the flag it reports, so each is genuinely in,out.
     xxxGetValue, xxxGetOutput, xxxGetLength, xxxGetStatus       [in]
 
     Exception: bininpGetRisingValue, bininpGetFallingValue,
-    goertzelIsReady, rmsIsReady and rmsIsReadyi16 are [in,out], not
+    goertzelIsReady, goertzelIsReadyi16, rmsIsReady and rmsIsReadyi16 are [in,out], not
     [in], because reading any of them clears the flag it reports. An
     event flag that survived being read would stay TRUE forever after
     the first event.
