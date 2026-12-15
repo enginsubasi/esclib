@@ -3,7 +3,7 @@
   *
   * @file      hc595_drv.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.2.1
+  * @version   0.2.2
   * @date      20/11/2021
   *
   * @brief     HC595 driver file.
@@ -53,6 +53,7 @@
   *            the branch that repaired an unknown dlyType mid @n
   *            transfer, and Init rejects that case now, so the @n
   *            macro had no reader left. @n
+  * 15/12/2026 hc595DlyCtrl only reads its driver and declares it const. @n
   *
   ******************************************************************************
   */
@@ -175,13 +176,13 @@ uint8_t hc595Init ( hc595_t* driver,
 /**
  * @brief   Applies the delay configured for hc595OneShot's shift steps
  *          and the latch pulse that follows them.
- * @param[in,out] driver  Driver state.
+ * @param[in] driver  Driver state.
  * @note    Only the branch that dlyType selects calls a delay callback, and
  *          hc595Init rejects a dlyType outside the three known values. That
  *          is what lets a caller leave the unused delay callbacks NULL: no
  *          value of dlyType can reach a callback that was not supplied.
  */
-static void hc595DlyCtrl ( hc595_t* driver )
+static void hc595DlyCtrl ( const hc595_t* const driver )
 {
     if ( driver->dlyType == HC595_DLY_NOP )
     {

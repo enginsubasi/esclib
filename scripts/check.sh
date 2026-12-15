@@ -5,7 +5,7 @@
 # Run from the repository root:
 #     sh scripts/check.sh
 #
-# Four things are checked, and all four are rules the tree already holds:
+# Five things are checked, and all five are rules the tree already holds:
 #
 #   1. Warnings.   Every .c under src/ and drv/ compiles clean under
 #                  -Wall -Wextra. A new warning is a regression here, not
@@ -19,6 +19,7 @@
 #   4. Storage.    No module holds static state of its own. The caller owns
 #                  every buffer, so a module's .data and .bss must both be
 #                  empty — a writable static is the rule being broken.
+#   5. Init.       Every field of a driver is written by its Init.
 #
 # Like run_tests.sh this needs no maintenance: the file lists come from the
 # tree and the include directories come from the layout, so adding a module
@@ -249,6 +250,136 @@ if [ "$statefull" -eq 0 ]; then
     echo "OK  $objcount modules, none holds static state"
 else
     echo "FAIL  $statefull of $objcount modules hold static state"
+    failed=$((failed + 1))
+fi
+echo
+
+# ---------------------------------------------------------------------------
+# 5. Init
+# ---------------------------------------------------------------------------
+echo "== init =="
+
+# Every field of a driver is written by its Init. A field that is not holds
+# whatever the caller's memory held, and a test is poor at noticing: the driver
+# is usually a stack local and the stack is usually zero. Deleting each of the
+# 323 assignments in turn on 15/12/2026, the tests missed 70 of them, so this
+# reads the source instead.
+#
+# The compiler strips the comments, and nothing is expanded. An Init that hands
+# the rest to another function of the same driver, as goertzelInit does to
+# goertzelReset, is read together with it.
+$CC -E -P -fpreprocessed -dD -x c inc/*/*.h drv/*.h src/*/*.c drv/*.c 2>/dev/null |
+    tr -d '\r' > "$outdir/stripped.txt"
+
+awk '
+    function word( s )
+    {
+        gsub ( /\[[^]]*\]/, "", s )
+        gsub ( /[^A-Za-z0-9_]+/, " ", s )
+        sub ( / +$/, "", s )
+        sub ( /^.* /, "", s )
+        return s
+    }
+
+    function structure( s,   body, name, parts, n, i, list )
+    {
+        name = word( substr ( s, index ( s, "}" ) + 1 ) )
+        body = substr ( s, index ( s, "{" ) + 1 )
+        body = substr ( body, 1, index ( body, "}" ) - 1 )
+        n = split ( body, parts, ";" )
+        list = ""
+
+        for ( i = 1; i < n; ++i )
+        {
+            if ( match ( parts[ i ], /\( *\* *[A-Za-z0-9_]+ *\)/ ) )
+            {
+                list = list " " word( substr ( parts[ i ], RSTART, RLENGTH ) )
+            }
+            else
+            {
+                list = list " " word( parts[ i ] )
+            }
+        }
+
+        fields[ name ] = list
+    }
+
+    function routine( s,   name, args )
+    {
+        name = word( substr ( s, 1, index ( s, "(" ) - 1 ) )
+        args = substr ( s, index ( s, "(" ) + 1 )
+        sub ( /^ *const /, "", args )
+
+        if ( match ( args, /^ *[A-Za-z0-9_]+ *\* *(const +)?driver *[,)]/ ) )
+        {
+            sub ( /^ */, "", args )
+            sub ( /[^A-Za-z0-9_].*$/, "", args )
+            order[ ++count ] = name
+            type[ name ] = args
+            body[ name ] = substr ( s, index ( s, "{" ) )
+        }
+    }
+
+    /^#/ || /^ *extern "C"/ { next }
+
+    { text = text " " $0 }
+
+    # The brace that closes extern "C" opened nothing here.
+    /^}/ && index ( text, "{" ) == 0 { text = ""; next }
+
+    /^}/ {
+        # Anything before the last statement that ended ahead of this block is
+        # a prototype, not part of it.
+        head = substr ( text, 1, index ( text, "{" ) - 1 )
+        sub ( /^.*;/, "", head )
+        text = head substr ( text, index ( text, "{" ) )
+
+        if ( text ~ /^ *typedef struct/ ) { structure( text ) }
+        else if ( $0 == "}" ) { routine( text ) }
+        text = ""
+        next
+    }
+
+    END {
+        for ( i = 1; i <= count; ++i )
+        {
+            name = order[ i ]
+            if ( name !~ /Init/ || ! ( type[ name ] in fields ) ) { continue }
+
+            whole = body[ name ]
+            for ( j = 1; j <= count; ++j )
+            {
+                other = order[ j ]
+                if ( other != name && type[ other ] == type[ name ] &&
+                     body[ name ] ~ ( "[^A-Za-z0-9_]" other " *\\( *driver" ) )
+                {
+                    whole = whole body[ other ]
+                }
+            }
+
+            ++inits
+            n = split ( fields[ type[ name ] ], list, " " )
+            total += n
+            for ( k = 1; k <= n; ++k )
+            {
+                if ( whole !~ ( "driver->" list[ k ] " *(\\[[^]]*\\])? *=[^=]" ) )
+                {
+                    print "NOT WRITTEN  " name " leaves " type[ name ] "." list[ k ]
+                }
+            }
+        }
+        print "read " inits + 0 " Init functions and " total + 0 " fields"
+    }
+' "$outdir/stripped.txt" > "$outdir/init.txt"
+unwritten=$(grep -c 'NOT WRITTEN' "$outdir/init.txt")
+inits=$(sed -n 's/^read \([0-9]*\) Init.*/\1/p' "$outdir/init.txt")
+total=$(sed -n 's/^read .* and \([0-9]*\) fields/\1/p' "$outdir/init.txt")
+
+if [ "$unwritten" -eq 0 ] && [ "${inits:-0}" -gt 0 ]; then
+    echo "OK  $inits Init functions write every one of their $total fields"
+else
+    grep 'NOT WRITTEN' "$outdir/init.txt"
+    echo "FAIL  $unwritten field(s) left unwritten, over ${inits:-0} Init functions"
     failed=$((failed + 1))
 fi
 echo

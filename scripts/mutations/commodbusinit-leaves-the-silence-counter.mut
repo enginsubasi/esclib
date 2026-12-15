@@ -1,0 +1,13 @@
+# what: commodbusInit does not clear the silence counter, so the first frame after power up ends after whatever the memory held. Every test starts from a stack that happens to be zero, or poisons it and sees nothing, so only the source says it.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/communication/commodbus.c
+TEST scripts/check.sh
+--- FIND
+        driver->silenceCounter = 0u;
+        driver->silenceTicks = silenceTicks;
+--- REPLACE
+        driver->silenceTicks = silenceTicks;
+        /* mutant: the counter is left as the caller's memory had it */
+--- END

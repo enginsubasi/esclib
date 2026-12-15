@@ -241,8 +241,9 @@ warnings, no exceptions** — a new warning is a regression, not background nois
 sh run_tests.sh              # build and run every test
 sh run_tests.sh Ramp_Test    # or just one, mid-change
 sh scripts/samples.sh        # build and run every example under sample/
-sh scripts/check.sh          # warnings, headers, symbol coverage, static storage
+sh scripts/check.sh          # warnings, headers, symbol coverage, storage, Init
 STRICT=1 sh scripts/check.sh # the same, under -Wconversion and its neighbours
+sh scripts/analyze.sh        # cppcheck, and gcc -fanalyzer over each test
 sh scripts/mutate.sh         # every known defect still fails its test
 sh scripts/portable.sh       # C99 pedantically, and every header and module as C++
 sh scripts/stack.sh          # stack depth; nothing recurses, no frame is dynamic
@@ -253,10 +254,10 @@ sh scripts/runtime.sh        # which compiler runtime helpers each module needs
 # The tests again, asking whether the answers were arrived at legally rather
 # than whether they are right: undefined arithmetic, and a read past the end of
 # a caller's buffer. Trap mode covers the first half where there is no libubsan.
-CFLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -O1" sh run_tests.sh
+CFLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -ftrivial-auto-var-init=pattern -O1" sh run_tests.sh
 ```
 
-The first eight are gates, so is the sanitized run, and CI runs all of them on
+The first nine are gates, so is the sanitized run, and CI runs all of them on
 every push. **A passing test is not the same as a defined program**: the six
 signed left shifts UBSan found on 15/09/2026 passed every test in the tree,
 because the compiler did the obvious thing with each of them. Only the
@@ -283,6 +284,13 @@ builds a probe that breaks both rules before it trusts itself with the tree.
 The depth it reports stops at two boundaries it cannot see past — compiler
 runtime helpers and callbacks installed at `Init` — and says which modules
 cross each.
+
+`analyze.sh` looks at paths rather than at expressions or runs: a pointer read
+before the test that guards it, a condition that can only go one way, a pointer
+that could have been `const`. A finding is fixed, or suppressed in the script
+with the reason beside it, and a suppression that says the analyzer is wrong
+names the one file it is wrong about. It replaces no test: of the defects
+recorded under `scripts/mutations/` the two analyzers see about one in ten.
 
 `int16.sh` builds the tree for a part whose `int` is sixteen bits, which is
 the one thing no other compiler here can do: an `int16_t` product or a byte

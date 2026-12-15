@@ -20,13 +20,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install the cross compiler
+      - name: Install the cross compilers and cppcheck
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi gcc-avr binutils-avr avr-libc
+          sudo apt-get install -y gcc-arm-none-eabi gcc-avr binutils-avr avr-libc cppcheck
 
-      # Warnings, header coexistence and symbol coverage. The cross compiler
-      # is the one the tree is normally checked with.
+      # Warnings, header coexistence, symbol coverage, static storage, and that
+      # every Init writes every field of its driver. The cross compiler is the
+      # one the tree is normally checked with.
       - name: Static checks
         run: sh scripts/check.sh
 
@@ -34,6 +35,11 @@ jobs:
       # been clean under these since 15/09/2026, so a new one is a regression.
       - name: Static checks, strict
         run: STRICT=1 sh scripts/check.sh
+
+      # What lies between a warning and a test: cppcheck over the modules and
+      # gcc -fanalyzer over each test together with the modules it uses.
+      - name: Static analysis
+        run: sh scripts/analyze.sh
 
       # Every test built and run with the host compiler. A warning from a test
       # file is reported as loudly as a failure.
@@ -54,9 +60,13 @@ jobs:
       # seven input nobody chose, in buffers allocated at exactly the size
       # each module was told. -fno-sanitize-recover makes the
       # first report the exit status rather than a line in the log.
+      #
+      # -ftrivial-auto-var-init=pattern fills every stack variable that has no
+      # initializer with a pattern instead of whatever was there, which is
+      # usually zero. A test whose answer rests on a zeroed stack fails here.
       - name: Tests, sanitized
         env:
-          CFLAGS: -fsanitize=address,undefined -fno-sanitize-recover=all -O1
+          CFLAGS: -fsanitize=address,undefined -fno-sanitize-recover=all -ftrivial-auto-var-init=pattern -O1
           UBSAN_OPTIONS: print_stacktrace=1
         run: sh run_tests.sh
 
@@ -111,6 +121,7 @@ jobs:
         run: |
           sudo apt-get install -y dash
           dash -n run_tests.sh
+          dash -n scripts/analyze.sh
           dash -n scripts/check.sh
           dash -n scripts/doc.sh
           dash -n scripts/mutate.sh

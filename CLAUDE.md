@@ -98,11 +98,12 @@ It is written to POSIX `sh` and is checked under `dash`, not only under the Git 
 
 An `output.txt` difference is reported and never counted as a failure, because regenerating one is a judgement call about whether the module moved or the expectation did.
 
-Eight more scripts sit under `scripts/`, six added 15/09/2026 and `stack.sh` and `int16.sh` on 07/11/2026, and follow the same no-maintenance rule — their file lists come from the tree, so a new module needs no edit to any of them:
+Nine more scripts sit under `scripts/`, six added 15/09/2026, `stack.sh` and `int16.sh` on 07/11/2026 and `analyze.sh` on 15/12/2026, and follow the same no-maintenance rule — their file lists come from the tree, so a new module needs no edit to any of them:
 
 ```bash
-sh scripts/check.sh            # warnings, header coexistence, symbol coverage, static storage
+sh scripts/check.sh            # warnings, header coexistence, symbol coverage, static storage, Init
 STRICT=1 sh scripts/check.sh   # the same, under -Wconversion and its neighbours
+sh scripts/analyze.sh          # cppcheck, and gcc -fanalyzer over each test with its modules
 sh scripts/mutate.sh           # every known defect still fails the test that pins it
 sh scripts/portable.sh         # C99 pedantically, and every header and module as C++
 sh scripts/size.sh             # code size per module
@@ -125,13 +126,15 @@ sh run_tests.sh FirGoertzel_Test
 **And the tests are run a second time under the sanitizer**, which asks a different question from whether they pass:
 
 ```bash
-CFLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -O1" sh run_tests.sh
+CFLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -ftrivial-auto-var-init=pattern -O1" sh run_tests.sh
 # the MinGW host here has neither libasan nor libubsan; trap mode needs no
 # runtime library and covers the undefined behaviour half only
-CFLAGS="-fsanitize=undefined -fsanitize-undefined-trap-on-error -O1" sh run_tests.sh
+CFLAGS="-fsanitize=undefined -fsanitize-undefined-trap-on-error -ftrivial-auto-var-init=pattern -O1" sh run_tests.sh
 ```
 
-`.github/workflows/ci.yml` runs `scripts/check.sh` in both profiles, `run_tests.sh` plain and again under the address and undefined behaviour sanitizers, `scripts/portable.sh`, `scripts/mutate.sh`, `scripts/samples.sh`, `scripts/size.sh`, `scripts/runtime.sh`, `scripts/stack.sh`, `scripts/int16.sh`, the cross link and a `dash -n` of every script on each push. A red badge in the README is the same signal a warning is.
+`-ftrivial-auto-var-init=pattern` is in both because it costs nothing there. It fills every stack variable that has no initializer, so a test that passes only on a zeroed stack fails in that run.
+
+`.github/workflows/ci.yml` runs `scripts/check.sh` in both profiles, `scripts/analyze.sh`, `run_tests.sh` plain and again under the address and undefined behaviour sanitizers, `scripts/portable.sh`, `scripts/mutate.sh`, `scripts/samples.sh`, `scripts/size.sh`, `scripts/runtime.sh`, `scripts/stack.sh`, `scripts/int16.sh`, the cross link and a `dash -n` of every script on each push. A red badge in the README is the same signal a warning is.
 
 A single test still builds directly, and that is often what you want mid-change:
 
@@ -277,13 +280,15 @@ Every `.c` under `src/` and `drv/` compiles clean under `-Wall -Wextra` — **ze
 sh scripts/check.sh
 ```
 
-That runs the three checks this section used to spell out by hand, and exits with the number that failed:
+That runs the checks this section used to spell out by hand, and exits with the number that failed:
 
 - **Warnings.** Every `.c` under `src/` and `drv/` under `-Wall -Wextra`, each with its own `inc/<module>` on the include path.
 - **Headers.** Every header `#include`d into one translation unit, which is what catches a duplicate include guard or a clashing typedef. Each must also be independently includable on its own.
 - **Symbols.** Every `' T '` symbol from the objects is grepped for in `test/*/*.c`, and checked against the module prefixes derived from the source file names — so an untested export and an unprefixed one both fail here.
 - **Strict.** `STRICT=1` adds `-Wconversion -Wsign-conversion -Wshadow -Wdouble-promotion -Wcast-qual`. The tree was made clean under all of them on 15/09/2026, so this is a gate rather than an aspiration. The eight warnings it found were one pattern — an array length converted to `float` for a divide, in `maf`, `basicmath` and `statistic` — correct in every case, since a length past 2^24 is not reachable, and implicit in every case. They are written out now.
 - **Storage.** Every module object's `.data` and `.bss` must both be empty. The caller owns all storage and a module holds no static state of its own, which was stated in `rules.md` and checked nowhere until 15/09/2026; a writable static is the rule being broken and lands in one of those two sections. A read-only table is `.rodata` and counts as code, which is why `crc16` carries one and still passes.
+- **Init.** Every field of a driver is written by its `Init`, or by another function of that driver the `Init` calls, as `goertzelInit` calls `goertzelReset`. Read from the source rather than tested, because a test is poor at it: a driver is a stack local, the stack is usually zero, and a field nobody wrote reads as one somebody cleared. Measured on 15/12/2026 by deleting each of the 323 such assignments in turn, the tests missed 70, and with every stack variable filled with a pattern they still missed 41. The check found no forgotten field, and it needed no exception.
+- **Analysis.** `sh scripts/analyze.sh`, which sits between a warning and a test: the first looks at one expression, the second at one run, and this at the path between them. Two analyzers, because they see different things. **cppcheck** reads `src/` and `drv/`, and is the only thing here that looks at the `const` rule below — it is careful rather than complete there, so a clean run is not proof of it. **`gcc -fanalyzer`** has nothing to walk in a module alone, since it knows no caller, so each test is analyzed in one translation unit with the modules it uses. Both meet a probe first, as in `stack.sh`. Six suppressions stand in the script with the reason beside each, and the two that say an analyzer is wrong name the one file they apply to. What it is worth was measured too: of the 155 recorded defects cppcheck saw twelve and `-fanalyzer` three, so it replaces no test. It went in for the kind nothing was written for — `comsecCheckFrame` carried a dead `NULL` guard for seven weeks and cppcheck reports it in a second — and on its first day it led to two `const`s missing from the shift-register drivers.
 - **Stack.** `sh scripts/stack.sh`, a script of its own because it reads two files the compiler writes beside each object — `-fstack-usage` and `-fcallgraph-info`. Two rules: **nothing recurses** and **no frame is dynamic**. Storage above is the static half of "the caller owns all storage" and this is the other half: a cycle in the call graph has no bound readable from the source, and a variable length array is an allocation under another name. The graph is the compiler's, so a recursion the optimizer turned into a loop is not reported, because it is no longer there. Before judging the tree it builds a probe with one recursion and one variable length array, and fails unless both rules fire on it — a script that silently stopped reading what the compiler writes would otherwise report a clean tree for ever. Measured on 07/11/2026 at `-Os` for a Cortex-M0: the deepest path is `matrixInverse` at 120 bytes, its own 88 plus `matrixIdentity`'s 32, nothing recurses — which is the first time `sortHeap`'s "does not recurse" was checked rather than written — and no frame is dynamic. The path stops at runtime helpers and at callbacks installed at `Init`, which the report flags per module, because neither belongs to this library.
 - **A 16-bit `int`.** `sh scripts/int16.sh`. Every other compiler in reach has a 32-bit `int`, and C's integer promotions are defined in terms of it, so a whole class of defect passes every test at once: two `int16_t` multiplied in `int`, a byte shifted past sixteen before it is widened. The script builds the tree for an ATmega328P under `-Wall -Wextra` — a shift by a constant past the width of `int` is a warning gcc gives unprompted — and then checks **pins**: where correctness rests on widening before a multiply, an overflow at run time is not a warning anywhere, so the pin reads the relocations against the function's own section and requires the widening helper (`__mulhisi3` for `rmsIterationi16`). A probe goes first, as in `stack.sh`: a shift past `int` must warn, a widened multiply must call the helper and a narrow one must not, and if this compiler disagrees the script exits 126 rather than judging the tree. The strict profile is not applied, deliberately: under the gcc 7 that ships for AVR it reports eight things and all eight are the toolchain's — avr-libc maps `cosf` and its neighbours onto `double` functions, and gcc 7 warns on narrow compound assignments gcc 13 no longer does. Running the tests on an AVR simulator was weighed and left out: they need far more RAM than the part has, and nothing on this machine could check it. The script takes `INT16_CC` rather than `CC` because `mutate.sh` passes `CC` through to what it runs.
 
@@ -317,7 +322,7 @@ The seven older printing tests — `MAF_Test`, `EMAF_Test`, `Complex_Test`, `PID
 
 Several tests aim a specific check at a specific fixed bug, so the regression fails rather than passing quietly. When touching one of these, that check is the one to keep.
 
-**And the table below is executable.** `scripts/mutations/` holds one file per defect: the exact block to replace, what to replace it with, and the test that has to fail because of it. `sh scripts/mutate.sh` applies each in turn, runs only that test — or, when the `TEST` line names a script under `scripts/`, that script, for a defect only a gate can see — and reverts — a mutation the test does not catch is reported as loudly as a build failure, and CI gates on it. This exists because a pin that stops biting is precisely the silent failure the pins were written to prevent: soften an assertion while tidying a test and nothing else in the tree would notice. Adding one costs a file and no list needs updating. **One hundred and sixty-two are recorded**: at least one for every row below, and seven that hold a defect a second time against `Fuzz_Test`, because the harness's oracles are checks too and would otherwise be the one kind in the tree nothing kept honest.
+**And the table below is executable.** `scripts/mutations/` holds one file per defect: the exact block to replace, what to replace it with, and the test that has to fail because of it. `sh scripts/mutate.sh` applies each in turn, runs only that test — or, when the `TEST` line names a script under `scripts/`, that script, for a defect only a gate can see — and reverts — a mutation the test does not catch is reported as loudly as a build failure, and CI gates on it. This exists because a pin that stops biting is precisely the silent failure the pins were written to prevent: soften an assertion while tidying a test and nothing else in the tree would notice. Adding one costs a file and no list needs updating. **One hundred and sixty-four are recorded**: at least one for every row below, two that only a gate can see — a field `Init` forgets, which is `check.sh`'s, and a pointer that lost its `const`, which is `analyze.sh`'s — and seven that hold a defect a second time against `Fuzz_Test`, because the harness's oracles are checks too and would otherwise be the one kind in the tree nothing kept honest.
 
 Recording them paid for itself immediately: on the first full run **three of the twenty-eight survived**, and all three were real holes rather than bad mutations.
 

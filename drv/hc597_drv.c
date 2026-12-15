@@ -3,7 +3,7 @@
   *
   * @file      hc597_drv.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.2.1
+  * @version   0.2.2
   * @date      23/05/2022
   *
   * @brief     HC597 driver file.
@@ -58,6 +58,7 @@
   *            the branch that repaired an unknown dlyType mid @n
   *            transfer, and Init rejects that case now, so the @n
   *            macro had no reader left. @n
+  * 15/12/2026 hc597DlyCtrl only reads its driver and declares it const. @n
   *
   ******************************************************************************
   */
@@ -180,13 +181,13 @@ uint8_t hc597Init ( hc597_t* driver,
 
 /**
  * @brief   Applies the delay configured for hc597OneShot's clock steps.
- * @param[in,out] driver  Driver state.
+ * @param[in] driver  Driver state.
  * @note    Only the branch that dlyType selects calls a delay callback, and
  *          hc597Init rejects a dlyType outside the three known values. That
  *          is what lets a caller leave the unused delay callbacks NULL: no
  *          value of dlyType can reach a callback that was not supplied.
  */
-static void hc597DlyCtrl ( hc597_t* driver )
+static void hc597DlyCtrl ( const hc597_t* const driver )
 {
     if ( driver->dlyType == HC597_DLY_NOP )
     {

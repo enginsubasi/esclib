@@ -1,0 +1,11 @@
+# what: A pointer nothing writes through loses its const, so a caller holding the data in flash has to cast it away. Nothing fails: no test and no warning says a parameter could have been const.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/communication/comsec.c
+TEST scripts/analyze.sh
+--- FIND
+static uint8_t comsecTagEqual ( const uint8_t* const a, const uint8_t* const b, uint32_t length )
+--- REPLACE
+static uint8_t comsecTagEqual ( uint8_t* const a, const uint8_t* const b, uint32_t length )
+--- END
