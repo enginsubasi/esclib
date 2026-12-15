@@ -1,0 +1,11 @@
+# what: The lowest reachable value is formed by subtracting, which wraps near INT32_MIN and sends the output to the other end of the range.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/filter/slew.c
+TEST FilterSet_Test
+--- FIND
+            limit = INT32_MIN;
+--- REPLACE
+            limit = ( int32_t ) ( ( uint32_t ) driver->output - ( uint32_t ) driver->maxStep );
+--- END

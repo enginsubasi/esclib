@@ -1,0 +1,19 @@
+# what: A falling input in DB_DRAG moves the output a threshold below the sample instead of a threshold above it.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/filter/deadband.c
+TEST FilterSet_Test
+--- FIND
+    else if ( newData < lower )
+    {
+        if ( driver->mode == DB_DRAG )
+        {
+            driver->output = newData + driver->threshold;
+--- REPLACE
+    else if ( newData < lower )
+    {
+        if ( driver->mode == DB_DRAG )
+        {
+            driver->output = newData - driver->threshold;
+--- END

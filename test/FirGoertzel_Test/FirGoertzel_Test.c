@@ -548,6 +548,27 @@ static void goertzelBlockCase ( void )
     check ( "and it is the second block, not a mixture of the two",
             ( uint8_t ) near ( goertzelGetMagnitude ( &driver ), 2.0f, 0.01f ) );
 
+    /*
+     * A frequency so low that the block holds a small part of one cycle, on a
+     * constant input. Both state words grow to hundreds of millions and the
+     * squared magnitude is what is left after they cancel, which in single
+     * precision comes out below zero. Its root would be a nan.
+     */
+    check ( "init far below one cycle a block",
+            goertzelInit ( &driver, 1000.0f, 0.001f, 32768u ) );
+
+    for ( i = 0; i < 32768u; ++i )
+    {
+        goertzelIteration ( &driver, 1.37f );
+    }
+
+    check ( "a squared magnitude rounded below zero reads as none, not as a nan",
+            ( uint8_t ) ( ( goertzelGetPower ( &driver ) == 0.0f ) &&
+                          ( goertzelGetMagnitude ( &driver ) == 0.0f ) ) );
+
+    check ( "re-init", goertzelInit ( &driver, GZ_RATE, GZ_TONE, GZ_BLOCK ) );
+    feedTone ( &driver, GZ_TONE, 2.0f, 0.0f, GZ_BLOCK );
+
     /* Power is the square of magnitude, by construction rather than by luck. */
     check ( "power is the square of magnitude",
             ( uint8_t ) near ( goertzelGetPower ( &driver ),

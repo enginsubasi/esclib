@@ -1,0 +1,11 @@
+# what: hc597OneShot leaves the driver in its old state while it runs, so an interrupt that starts a stepped transfer puts two clocks on one set of pins.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE drv/hc597_drv.c
+TEST ShiftRegister_Test
+--- FIND
+        driver->state = HC597_BLOCKING;
+--- REPLACE
+        driver->state = HC597_IDLE;
+--- END

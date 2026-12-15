@@ -231,14 +231,33 @@ static void lodWrite ( uint8_t level )
     recordEvent ( 'L', level );
 }
 
+/* The same probe for hc597, which carries its own copy of the exclusion. */
+static hc597_t* probe597Driver = NULL;
+static uint8_t probe597Armed = FALSE;
+static uint8_t probe597Held = FALSE;
+
 static uint8_t datRead ( void )
 {
     uint8_t level = 0;
+    uint32_t before = 0;
 
     level = pattern[ readIndex % PATTERN_LEN ];
     ++readIndex;
 
     recordEvent ( 'I', level );
+
+    if ( probe597Armed == TRUE )
+    {
+        probe597Armed = FALSE;
+
+        before = eventCount;
+        probe597Held = ( uint8_t ) ( hc597GetState ( probe597Driver ) == HC597_BLOCKING );
+        probe597Held = ( uint8_t ) ( ( probe597Held == TRUE ) &&
+                                     ( hc597Start ( probe597Driver ) == FALSE ) );
+        hc597Interrupt ( probe597Driver );
+        probe597Held = ( uint8_t ) ( ( probe597Held == TRUE ) &&
+                                     ( eventCount == before ) );
+    }
 
     return ( level );
 }
@@ -328,6 +347,22 @@ static void initRejectionCase ( void )
     check ( "a zero dataSize is rejected",
             ( uint8_t ) ( hc595Init ( &driver, data, 0, HC595_DLY_NO, 0,
                             sckWrite, rckWrite, datWrite, NULL, NULL ) == FALSE ) );
+    check ( "each missing pin callback is rejected",
+            ( uint8_t ) ( ( hc595Init ( &driver, data, CHAIN_SIZE, HC595_DLY_NO, 0,
+                              NULL, rckWrite, datWrite, NULL, NULL ) == FALSE ) &&
+                          ( hc595Init ( &driver, data, CHAIN_SIZE, HC595_DLY_NO, 0,
+                              sckWrite, NULL, datWrite, NULL, NULL ) == FALSE ) &&
+                          ( hc595Init ( &driver, data, CHAIN_SIZE, HC595_DLY_NO, 0,
+                              sckWrite, rckWrite, NULL, NULL, NULL ) == FALSE ) ) );
+    check ( "a NULL driver and a NULL buffer are rejected",
+            ( uint8_t ) ( ( hc595Init ( NULL, data, CHAIN_SIZE, HC595_DLY_NO, 0,
+                              sckWrite, rckWrite, datWrite, NULL, NULL ) == FALSE ) &&
+                          ( hc595Init ( &driver, NULL, CHAIN_SIZE, HC595_DLY_NO, 0,
+                              sckWrite, rckWrite, datWrite, NULL, NULL ) == FALSE ) ) );
+    check ( "and both transfer modes refuse a NULL driver",
+            ( uint8_t ) ( ( hc595OneShot ( NULL ) == FALSE ) &&
+                          ( hc595Start ( NULL ) == FALSE ) &&
+                          ( hc597Start ( NULL ) == FALSE ) ) );
 }
 
 /* ------------------------------------------------------- the delay paths */
@@ -355,6 +390,40 @@ static void resetDelayCounts ( void )
     dlyMsTotal = 0;
     dlyNopCalls = 0;
     dlyNopTotal = 0;
+}
+
+/* hc597Init carries its own copy of every one of those. */
+static void initRejection597Case ( void )
+{
+    hc597_t driver;
+    uint8_t data[ CHAIN_SIZE ];
+
+    printf ( "hc597Init rejection\n" );
+
+    check ( "unknown dlyType is rejected",
+            ( uint8_t ) ( hc597Init ( &driver, data, CHAIN_SIZE, 99, 1,
+                            clkWrite, lodWrite, datRead, dlyMsStub, dlyNopStub ) == FALSE ) );
+    check ( "HC597_DLY_MS without dlyMs is rejected",
+            ( uint8_t ) ( hc597Init ( &driver, data, CHAIN_SIZE, HC597_DLY_MS, 1,
+                            clkWrite, lodWrite, datRead, NULL, dlyNopStub ) == FALSE ) );
+    check ( "HC597_DLY_NOP without dlyNop is rejected",
+            ( uint8_t ) ( hc597Init ( &driver, data, CHAIN_SIZE, HC597_DLY_NOP, 1,
+                            clkWrite, lodWrite, datRead, dlyMsStub, NULL ) == FALSE ) );
+    check ( "each missing pin callback is rejected",
+            ( uint8_t ) ( ( hc597Init ( &driver, data, CHAIN_SIZE, HC597_DLY_NO, 0,
+                              NULL, lodWrite, datRead, NULL, NULL ) == FALSE ) &&
+                          ( hc597Init ( &driver, data, CHAIN_SIZE, HC597_DLY_NO, 0,
+                              clkWrite, NULL, datRead, NULL, NULL ) == FALSE ) &&
+                          ( hc597Init ( &driver, data, CHAIN_SIZE, HC597_DLY_NO, 0,
+                              clkWrite, lodWrite, NULL, NULL, NULL ) == FALSE ) ) );
+    check ( "a zero size and a NULL buffer are rejected",
+            ( uint8_t ) ( ( hc597Init ( &driver, data, 0, HC597_DLY_NO, 0,
+                              clkWrite, lodWrite, datRead, NULL, NULL ) == FALSE ) &&
+                          ( hc597Init ( &driver, NULL, CHAIN_SIZE, HC597_DLY_NO, 0,
+                              clkWrite, lodWrite, datRead, NULL, NULL ) == FALSE ) ) );
+    check ( "and a NULL driver",
+            ( uint8_t ) ( hc597Init ( NULL, data, CHAIN_SIZE, HC597_DLY_NO, 0,
+                            clkWrite, lodWrite, datRead, NULL, NULL ) == FALSE ) );
 }
 
 /*
@@ -450,6 +519,18 @@ static void delayPathCase ( void )
             ( uint8_t ) ( steps == ( dlyMsCalls + 1u ) ) );
 
     resetDelayCounts ( );
+    check ( "hc597 Init with HC597_DLY_NOP and only a dlyNop callback",
+            hc597Init ( &drv7, data7, CHAIN_SIZE, HC597_DLY_NOP, 3u,
+                        clkWrite, lodWrite, datRead, NULL, dlyNopStub ) );
+
+    resetCapture ( );
+    check ( "OneShot runs", hc597OneShot ( &drv7 ) );
+    check ( "dlyNop is called once per bit, with the configured dlyCount",
+            ( uint8_t ) ( ( dlyNopCalls == ( 8u * CHAIN_SIZE ) ) &&
+                          ( dlyNopTotal == ( dlyNopCalls * 3u ) ) ) );
+    check ( "and dlyMs is never reached", ( uint8_t ) ( dlyMsCalls == 0u ) );
+
+    resetDelayCounts ( );
     check ( "hc595 Init with HC595_DLY_NO and no delay callbacks",
             hc595Init ( &drv5, data5, CHAIN_SIZE, HC595_DLY_NO, 0u,
                         sckWrite, rckWrite, datWrite, NULL, NULL ) );
@@ -511,6 +592,41 @@ static void modeExclusionCase ( void )
             hc595Start ( &driver ) );
 }
 
+static void modeExclusion597Case ( void )
+{
+    hc597_t driver;
+    uint8_t data[ CHAIN_SIZE ];
+    uint32_t steps = 0;
+
+    printf ( "hc597 mode exclusion\n" );
+
+    check ( "Init succeeds",
+            hc597Init ( &driver, data, CHAIN_SIZE, HC597_DLY_NO, 0,
+                        clkWrite, lodWrite, datRead, NULL, NULL ) );
+    check ( "a NULL driver is refused",
+            ( uint8_t ) ( hc597OneShot ( NULL ) == FALSE ) );
+
+    resetCapture ( );
+    check ( "Start arms", hc597Start ( &driver ) );
+    check ( "OneShot is refused while a stepped transfer runs, and drives no pin",
+            ( uint8_t ) ( ( hc597OneShot ( &driver ) == FALSE ) && ( eventCount == 0u ) ) );
+
+    while ( ( hc597GetState ( &driver ) == HC597_BUSY ) && ( steps < MAX_EVENTS ) )
+    {
+        hc597Interrupt ( &driver );
+        ++steps;
+    }
+
+    resetCapture ( );
+    probe597Driver = &driver;
+    probe597Held = FALSE;
+    probe597Armed = TRUE;
+
+    check ( "OneShot runs when the driver is free", hc597OneShot ( &driver ) );
+    check ( "while it ran, Start was refused and Interrupt drove no pin", probe597Held );
+    check ( "and Start is accepted again afterwards", hc597Start ( &driver ) );
+}
+
 int main ( void )
 {
     hc595Case ( );
@@ -521,7 +637,11 @@ int main ( void )
     printf ( "\n" );
     modeExclusionCase ( );
     printf ( "\n" );
+    modeExclusion597Case ( );
+    printf ( "\n" );
     initRejectionCase ( );
+    printf ( "\n" );
+    initRejection597Case ( );
 
     printf ( "\n" );
 

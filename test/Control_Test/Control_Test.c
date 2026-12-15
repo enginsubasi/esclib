@@ -187,6 +187,11 @@ static void integralCase ( void )
     pidControl ( &driver, -2.0f );
     check ( "a reversed error brings it straight back down",
             nearly ( pidGetOutput ( &driver ), 1.5f ) );
+
+    /* And the limit on the other side, which is a comparison of its own. */
+    pidControl ( &driver, -10.0f );
+    check ( "a large one takes it to the lower limit and no further",
+            nearly ( pidGetOutput ( &driver ), -2.5f ) );
 }
 
 static void derivativeCase ( void )

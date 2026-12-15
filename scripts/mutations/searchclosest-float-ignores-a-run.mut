@@ -1,0 +1,11 @@
+# what: The float searchClosest returns the entry the search landed beside rather than the first one holding that value, so the answer depends on the shape of the search.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/search/search.c
+TEST SortSearch_Test
+--- FIND
+                ( *foundIndex ) = searchLowerBound ( array, length, array[ pos - 1u ] );
+--- REPLACE
+                ( *foundIndex ) = pos - 1u;
+--- END

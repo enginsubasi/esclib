@@ -1,0 +1,13 @@
+# what: A variance that rounding has taken below zero is handed to sqrtf, and the AC RMS reads as a nan.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/filter/rms.c
+TEST Rms_Test
+--- FIND
+            variance = 0.0f;
+        }
+--- REPLACE
+            variance = variance * 1.0f;
+        }
+--- END

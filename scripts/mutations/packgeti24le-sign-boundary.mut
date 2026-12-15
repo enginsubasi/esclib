@@ -1,0 +1,15 @@
+# what: The little endian 24 bit reader takes the largest positive value for a negative one.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/pack/pack.c
+TEST Pack_Test
+--- FIND
+    raw = packGetU24le ( buffer, index );
+
+    if ( raw < 0x800000u )
+--- REPLACE
+    raw = packGetU24le ( buffer, index );
+
+    if ( raw < 0x7FFFFFu )
+--- END

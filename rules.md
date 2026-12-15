@@ -244,6 +244,7 @@ sh scripts/samples.sh        # build and run every example under sample/
 sh scripts/check.sh          # warnings, headers, symbol coverage, storage, Init
 STRICT=1 sh scripts/check.sh # the same, under -Wconversion and its neighbours
 sh scripts/analyze.sh        # cppcheck, and gcc -fanalyzer over each test
+sh scripts/coverage.sh       # every line of every module runs in some test
 sh scripts/mutate.sh         # every known defect still fails its test
 sh scripts/portable.sh       # C99 pedantically, and every header and module as C++
 sh scripts/stack.sh          # stack depth; nothing recurses, no frame is dynamic
@@ -257,7 +258,7 @@ sh scripts/runtime.sh        # which compiler runtime helpers each module needs
 CFLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -ftrivial-auto-var-init=pattern -O1" sh run_tests.sh
 ```
 
-The first nine are gates, so is the sanitized run, and CI runs all of them on
+The first ten are gates, so is the sanitized run, and CI runs all of them on
 every push. **A passing test is not the same as a defined program**: the six
 signed left shifts UBSan found on 15/09/2026 passed every test in the tree,
 because the compiler did the obvious thing with each of them. Only the
@@ -291,6 +292,14 @@ that could have been `const`. A finding is fixed, or suppressed in the script
 with the reason beside it, and a suppression that says the analyzer is wrong
 names the one file it is wrong about. It replaces no test: of the defects
 recorded under `scripts/mutations/` the two analyzers see about one in ten.
+
+`coverage.sh` runs every test under gcov and has two rules: every function is
+called, and **every line runs in some test**. There is no list of exceptions. A
+line no input can reach is deleted rather than excused. `check.sh` asks only
+that a test *mentions* each exported symbol, and on the day this was written
+that had let a sort, a search and a ring buffer length through untested. Running
+a line is not checking it, which is what the mutations are for. Branches are
+reported and not gated.
 
 `int16.sh` builds the tree for a part whose `int` is sixteen bits, which is
 the one thing no other compiler here can do: an `int16_t` product or a byte

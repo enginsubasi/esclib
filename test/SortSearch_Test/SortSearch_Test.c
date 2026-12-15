@@ -531,6 +531,341 @@ static void closestCase ( void )
     check ( "finds the nearest entry", ( uint8_t ) ( idx == 4u ) );
 }
 
+/* ------------------------------------------------- every width alike */
+
+/*
+ * Each width of each function carries its own copy of the code, so a check on
+ * one says nothing about the other two. Everything above picks its widths by
+ * hand, and what was left over was found by scripts/coverage.sh: the float
+ * sortIsSorted had never run, sortReverseu32 had never reversed anything, and
+ * searchBinaryi32 had never found what it was looking for.
+ *
+ * So the same small arrays go through all three widths here. They hold small
+ * integers, many of them equal, placed where each type is most exposed: the
+ * unsigned ones straddle 2^31, the signed ones straddle zero by steps of a
+ * hundred million, the float ones step by a half. The order is the same in
+ * all three and so is every expected answer, and the answers come from
+ * counting rather than from another search.
+ */
+#define SWEEP_MAX       9u
+#define SWEEP_ROUNDS    60u
+
+typedef void ( *sortF_t )( float*, uint32_t );
+typedef void ( *sortU_t )( uint32_t*, uint32_t );
+typedef void ( *sortI_t )( int32_t*, uint32_t );
+
+static float sweepF ( int32_t value )
+{
+    return ( ( float ) value * 0.5f );
+}
+
+static uint32_t sweepU ( int32_t value )
+{
+    return ( 2147483648u + ( uint32_t ) value );
+}
+
+static int32_t sweepI ( int32_t value )
+{
+    return ( value * 100000000 );
+}
+
+/* Small values with plenty of repeats, the same ones for the same seed. */
+static void sweepFill ( int32_t* values, uint32_t length, uint32_t seed )
+{
+    uint32_t i = 0;
+    uint32_t state = ( seed * 2654435761u ) + 12345u;
+
+    for ( i = 0; i < length; ++i )
+    {
+        state = ( state * 1103515245u ) + 12345u;
+        values[ i ] = ( int32_t ) ( ( state >> 16 ) % 11u ) - 5;
+    }
+}
+
+/* Ascending by counting: how many of each value there are. */
+static void sweepOrder ( const int32_t* const values, int32_t* ordered, uint32_t length )
+{
+    uint32_t i = 0;
+    uint32_t out = 0;
+    int32_t value = 0;
+
+    for ( value = -5; value <= 5; ++value )
+    {
+        for ( i = 0; i < length; ++i )
+        {
+            if ( values[ i ] == value )
+            {
+                ordered[ out ] = value;
+                ++out;
+            }
+            else
+            {
+                /* Intentionally blank. */
+            }
+        }
+    }
+}
+
+static void sortSweepCase ( void )
+{
+    static const sortF_t sortsF[ 4 ] = { sortSelection, sortBubble, sortInsertion, sortHeap };
+    static const sortU_t sortsU[ 4 ] = { sortSelectionu32, sortBubbleu32, sortInsertionu32, sortHeapu32 };
+    static const sortI_t sortsI[ 4 ] = { sortSelectioni32, sortBubblei32, sortInsertioni32, sortHeapi32 };
+    static const char* const names[ 4 ] = { "selection", "bubble", "insertion", "heap" };
+    int32_t values[ SWEEP_MAX ] = { 0 };
+    int32_t ordered[ SWEEP_MAX ] = { 0 };
+    float workF[ SWEEP_MAX + 1u ];
+    uint32_t workU[ SWEEP_MAX + 1u ];
+    int32_t workI[ SWEEP_MAX + 1u ];
+    uint32_t sort = 0;
+    uint32_t length = 0;
+    uint32_t seed = 0;
+    uint32_t i = 0;
+    uint8_t sorted = FALSE;
+    uint8_t ok = TRUE;
+    uint8_t reversed = TRUE;
+    uint8_t answered = TRUE;
+
+    printf ( "every sort, every width, every short length\n" );
+
+    for ( sort = 0; sort < 4u; ++sort )
+    {
+        ok = TRUE;
+
+        for ( length = 0; length <= SWEEP_MAX; ++length )
+        {
+            for ( seed = 0; seed < SWEEP_ROUNDS; ++seed )
+            {
+                sweepFill ( values, length, seed );
+                sweepOrder ( values, ordered, length );
+
+                for ( i = 0; i < length; ++i )
+                {
+                    workF[ i ] = sweepF ( values[ i ] );
+                    workU[ i ] = sweepU ( values[ i ] );
+                    workI[ i ] = sweepI ( values[ i ] );
+                }
+
+                // One past the end, which no sort may touch.
+                workF[ length ] = 77.0f;
+                workU[ length ] = 77u;
+                workI[ length ] = 77;
+
+                // Whether it was in order to begin with, known by counting.
+                sorted = TRUE;
+                for ( i = 0; i < length; ++i )
+                {
+                    if ( values[ i ] != ordered[ i ] )
+                    {
+                        sorted = FALSE;
+                    }
+                }
+
+                if ( ( sortIsSorted ( workF, length ) != sorted ) ||
+                     ( sortIsSortedu32 ( workU, length ) != sorted ) ||
+                     ( sortIsSortedi32 ( workI, length ) != sorted ) )
+                {
+                    answered = FALSE;
+                }
+
+                sortsF[ sort ] ( workF, length );
+                sortsU[ sort ] ( workU, length );
+                sortsI[ sort ] ( workI, length );
+
+                for ( i = 0; i < length; ++i )
+                {
+                    if ( ( workF[ i ] != sweepF ( ordered[ i ] ) ) ||
+                         ( workU[ i ] != sweepU ( ordered[ i ] ) ) ||
+                         ( workI[ i ] != sweepI ( ordered[ i ] ) ) )
+                    {
+                        ok = FALSE;
+                    }
+                }
+
+                if ( ( workF[ length ] != 77.0f ) || ( workU[ length ] != 77u ) ||
+                     ( workI[ length ] != 77 ) )
+                {
+                    ok = FALSE;
+                }
+
+                if ( ( sortIsSorted ( workF, length ) != TRUE ) ||
+                     ( sortIsSortedu32 ( workU, length ) != TRUE ) ||
+                     ( sortIsSortedi32 ( workI, length ) != TRUE ) )
+                {
+                    answered = FALSE;
+                }
+
+                sortReverse ( workF, length );
+                sortReverseu32 ( workU, length );
+                sortReversei32 ( workI, length );
+
+                for ( i = 0; i < length; ++i )
+                {
+                    if ( ( workF[ i ] != sweepF ( ordered[ length - 1u - i ] ) ) ||
+                         ( workU[ i ] != sweepU ( ordered[ length - 1u - i ] ) ) ||
+                         ( workI[ i ] != sweepI ( ordered[ length - 1u - i ] ) ) )
+                    {
+                        reversed = FALSE;
+                    }
+                }
+            }
+        }
+
+        check ( names[ sort ], ok );
+    }
+
+    check ( "sortIsSorted tells a sorted array from one that is not", answered );
+    check ( "sortReverse turns every one of them round", reversed );
+}
+
+static void searchSweepCase ( void )
+{
+    int32_t values[ SWEEP_MAX ] = { 0 };
+    int32_t ordered[ SWEEP_MAX ] = { 0 };
+    float tableF[ SWEEP_MAX + 1u ];
+    uint32_t tableU[ SWEEP_MAX + 1u ];
+    int32_t tableI[ SWEEP_MAX + 1u ];
+    uint32_t foundF = 0;
+    uint32_t foundU = 0;
+    uint32_t foundI = 0;
+    uint32_t length = 0;
+    uint32_t seed = 0;
+    uint32_t i = 0;
+    uint32_t below = 0;
+    uint32_t upTo = 0;
+    uint32_t nearest = 0;
+    int32_t item = 0;
+    int32_t gap = 0;
+    int32_t best = 0;
+    uint8_t present = FALSE;
+    uint8_t bounds = TRUE;
+    uint8_t binary = TRUE;
+    uint8_t linear = TRUE;
+    uint8_t closest = TRUE;
+
+    printf ( "every search, every width, every short length\n" );
+
+    for ( length = 0; length <= SWEEP_MAX; ++length )
+    {
+        for ( seed = 0; seed < SWEEP_ROUNDS; ++seed )
+        {
+            sweepFill ( values, length, seed );
+            sweepOrder ( values, ordered, length );
+
+            for ( i = 0; i < length; ++i )
+            {
+                tableF[ i ] = sweepF ( ordered[ i ] );
+                tableU[ i ] = sweepU ( ordered[ i ] );
+                tableI[ i ] = sweepI ( ordered[ i ] );
+            }
+
+            for ( item = -7; item <= 7; ++item )
+            {
+                below = 0;
+                upTo = 0;
+                nearest = 0;
+                best = 1000;
+
+                for ( i = 0; i < length; ++i )
+                {
+                    if ( ordered[ i ] < item )
+                    {
+                        ++below;
+                    }
+                    if ( ordered[ i ] <= item )
+                    {
+                        ++upTo;
+                    }
+
+                    gap = ( ordered[ i ] < item ) ? ( item - ordered[ i ] ) : ( ordered[ i ] - item );
+                    if ( gap < best )
+                    {
+                        best = gap;
+                        nearest = i;
+                    }
+                }
+
+                present = ( uint8_t ) ( upTo > below );
+
+                if ( ( searchLowerBound ( tableF, length, sweepF ( item ) ) != below ) ||
+                     ( searchLowerBoundu32 ( tableU, length, sweepU ( item ) ) != below ) ||
+                     ( searchLowerBoundi32 ( tableI, length, sweepI ( item ) ) != below ) ||
+                     ( searchUpperBound ( tableF, length, sweepF ( item ) ) != upTo ) ||
+                     ( searchUpperBoundu32 ( tableU, length, sweepU ( item ) ) != upTo ) ||
+                     ( searchUpperBoundi32 ( tableI, length, sweepI ( item ) ) != upTo ) )
+                {
+                    bounds = FALSE;
+                }
+
+                // Any match will do, and the index has to point at one.
+                foundF = 99u;
+                foundU = 99u;
+                foundI = 99u;
+                if ( ( searchBinary ( tableF, length, sweepF ( item ), &foundF, 0.01f ) != present ) ||
+                     ( searchBinaryu32 ( tableU, length, sweepU ( item ), &foundU ) != present ) ||
+                     ( searchBinaryi32 ( tableI, length, sweepI ( item ), &foundI ) != present ) )
+                {
+                    binary = FALSE;
+                }
+
+                if ( present == TRUE )
+                {
+                    if ( ( foundF < below ) || ( foundF >= upTo ) ||
+                         ( foundU < below ) || ( foundU >= upTo ) ||
+                         ( foundI < below ) || ( foundI >= upTo ) )
+                    {
+                        binary = FALSE;
+                    }
+                }
+                else if ( ( foundF != 99u ) || ( foundU != 99u ) || ( foundI != 99u ) )
+                {
+                    binary = FALSE;
+                }
+
+                // The first match, in order.
+                foundF = 99u;
+                foundU = 99u;
+                foundI = 99u;
+                if ( ( searchLinear ( tableF, length, sweepF ( item ), &foundF, 0.01f ) != present ) ||
+                     ( searchLinearu32 ( tableU, length, sweepU ( item ), &foundU ) != present ) ||
+                     ( searchLineari32 ( tableI, length, sweepI ( item ), &foundI ) != present ) )
+                {
+                    linear = FALSE;
+                }
+
+                if ( ( present == TRUE ) &&
+                     ( ( foundF != below ) || ( foundU != below ) || ( foundI != below ) ) )
+                {
+                    linear = FALSE;
+                }
+
+                // The first of the nearest, and the lower one of a tie.
+                foundF = 99u;
+                foundU = 99u;
+                foundI = 99u;
+                present = ( uint8_t ) ( length != 0u );
+                if ( ( searchClosest ( tableF, length, sweepF ( item ), &foundF ) != present ) ||
+                     ( searchClosestu32 ( tableU, length, sweepU ( item ), &foundU ) != present ) ||
+                     ( searchClosesti32 ( tableI, length, sweepI ( item ), &foundI ) != present ) )
+                {
+                    closest = FALSE;
+                }
+
+                if ( ( present == TRUE ) &&
+                     ( ( foundF != nearest ) || ( foundU != nearest ) || ( foundI != nearest ) ) )
+                {
+                    closest = FALSE;
+                }
+            }
+        }
+    }
+
+    check ( "the two bounds count what is below and what is not above", bounds );
+    check ( "searchBinary finds what is there and only that", binary );
+    check ( "searchLinear finds the first of it", linear );
+    check ( "searchClosest finds the first of the nearest", closest );
+}
+
 int main ( void )
 {
     sortAgreementCase ( );
@@ -546,6 +881,10 @@ int main ( void )
     boundCase ( );
     printf ( "\n" );
     closestCase ( );
+    printf ( "\n" );
+    sortSweepCase ( );
+    printf ( "\n" );
+    searchSweepCase ( );
 
     printf ( "\n" );
 

@@ -1,0 +1,47 @@
+# what: searchBinaryi32 reports an item it has found as absent. It had only ever been asked for items that were not there.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/search/search.c
+TEST SortSearch_Test
+--- FIND
+uint8_t searchBinaryi32 ( const int32_t* const array, uint32_t length, int32_t item, uint32_t* const foundIndex )
+{
+    uint8_t retVal = FALSE;
+    uint32_t l = 0;
+    uint32_t r = 0;
+    uint32_t m = 0;
+
+    if ( length != 0 )
+    {
+        r = length - 1;
+
+        while ( l <= r )
+        {
+            m = l + ( ( r - l ) >> 1 ); // divide by 2
+
+            if ( array[ m ] == item )
+            {
+                ( *foundIndex ) = m;
+                retVal = TRUE;
+--- REPLACE
+uint8_t searchBinaryi32 ( const int32_t* const array, uint32_t length, int32_t item, uint32_t* const foundIndex )
+{
+    uint8_t retVal = FALSE;
+    uint32_t l = 0;
+    uint32_t r = 0;
+    uint32_t m = 0;
+
+    if ( length != 0 )
+    {
+        r = length - 1;
+
+        while ( l <= r )
+        {
+            m = l + ( ( r - l ) >> 1 ); // divide by 2
+
+            if ( array[ m ] == item )
+            {
+                ( *foundIndex ) = m;
+                retVal = FALSE;
+--- END

@@ -380,6 +380,119 @@ static void inverseCase ( void )
             ( uint8_t ) ( matrixInverse ( &a, &inv, &inv ) == FALSE ) );
 }
 
+/* --------------------------------------------------------------- shapes */
+
+/*
+ * Every shape rule of every operation, one at a time. A rule that went
+ * missing is not a wrong answer: the loop runs to one matrix's shape over
+ * another's storage, so it writes past the end of the caller's array.
+ *
+ * Each operation is offered shapes that agree, then the same shapes with one
+ * dimension of one matrix one larger, and then one smaller. Only the first
+ * may be accepted. The storage is large enough for all of them, so a rule that
+ * is missing shows up as a TRUE here rather than as a crash.
+ */
+#define SHAPE_STORE     32u
+
+typedef uint8_t ( *binaryOp_t )( const mtrx_t* const, const mtrx_t* const, mtrx_t* );
+
+static uint8_t inverseOp ( const mtrx_t* const a, const mtrx_t* const b, mtrx_t* result )
+{
+    mtrx_t scratch;
+
+    // The scratch takes the middle place, and only the module writes it.
+    scratch = *b;
+
+    return ( matrixInverse ( a, result, &scratch ) );
+}
+
+static uint8_t scaleOp ( const mtrx_t* const a, const mtrx_t* const b, mtrx_t* result )
+{
+    ( void ) b;
+
+    return ( matrixScale ( a, 2.0f, result ) );
+}
+
+static uint8_t transposeOp ( const mtrx_t* const a, const mtrx_t* const b, mtrx_t* result )
+{
+    ( void ) b;
+
+    return ( matrixTranspose ( a, result ) );
+}
+
+/* dims holds rows and columns of a, b and the result. used says how many of
+   the three matrices the operation looks at, as a bit each. */
+static uint8_t shapesRefused ( binaryOp_t op, const uint32_t* const dims, uint8_t used )
+{
+    static float store[ 3 ][ SHAPE_STORE ];
+    mtrx_t m[ 3 ];
+    uint32_t shape[ 6 ];
+    uint32_t which = 0;
+    uint32_t step = 0;
+    uint32_t i = 0;
+    uint8_t retVal = TRUE;
+
+    for ( step = 0; step < 3u; ++step )
+    {
+        for ( which = 0; which < 6u; ++which )
+        {
+            for ( i = 0; i < 6u; ++i )
+            {
+                shape[ i ] = dims[ i ];
+            }
+
+            // Step 0 changes nothing, step 1 grows one dimension and step 2
+            // shrinks it.
+            shape[ which ] += ( step == 1u ) ? 1u : 0u;
+            shape[ which ] -= ( step == 2u ) ? 1u : 0u;
+
+            for ( i = 0; i < 3u; ++i )
+            {
+                ( void ) matrixInit ( &m[ i ], store[ i ], shape[ 2u * i ], shape[ ( 2u * i ) + 1u ] );
+            }
+
+            // An identity inverts, whatever size the square is.
+            matrixZero ( &m[ 0 ] );
+            for ( i = 0; ( i < shape[ 0 ] ) && ( i < shape[ 1 ] ); ++i )
+            {
+                ( void ) matrixSet ( &m[ 0 ], i, i, 1.0f );
+            }
+
+            if ( ( step != 0u ) && ( ( used & ( 1u << ( which / 2u ) ) ) == 0u ) )
+            {
+                /* This operation does not look at that matrix. */
+            }
+            else if ( op ( &m[ 0 ], &m[ 1 ], &m[ 2 ] ) != ( uint8_t ) ( step == 0u ) )
+            {
+                retVal = FALSE;
+            }
+            else
+            {
+                /* Intentionally blank. */
+            }
+        }
+    }
+
+    return ( retVal );
+}
+
+static void shapeCase ( void )
+{
+    static const uint32_t same[ 6 ] = { 2u, 3u, 2u, 3u, 2u, 3u };
+    static const uint32_t product[ 6 ] = { 2u, 3u, 3u, 4u, 2u, 4u };
+    static const uint32_t turned[ 6 ] = { 2u, 3u, 2u, 3u, 3u, 2u };
+    static const uint32_t square[ 6 ] = { 3u, 3u, 3u, 3u, 3u, 3u };
+
+    printf ( "every shape rule, one dimension at a time\n" );
+
+    check ( "matrixAdd", shapesRefused ( matrixAdd, same, 7u ) );
+    check ( "matrixSub", shapesRefused ( matrixSub, same, 7u ) );
+    check ( "matrixScale", shapesRefused ( scaleOp, same, 5u ) );
+    check ( "matrixMul", shapesRefused ( matrixMul, product, 7u ) );
+    check ( "matrixTranspose", shapesRefused ( transposeOp, turned, 5u ) );
+    check ( "matrixInverse", shapesRefused ( inverseOp, square, 7u ) );
+}
+
 int main ( void )
 {
     initCase ( );
@@ -389,6 +502,8 @@ int main ( void )
     multiplyCase ( );
     printf ( "\n" );
     inverseCase ( );
+    printf ( "\n" );
+    shapeCase ( );
 
     printf ( "\n" );
 

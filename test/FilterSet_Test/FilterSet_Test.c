@@ -271,6 +271,14 @@ static void deadbandCase ( void )
      * 0xFFFFFFFD, which is above the upper edge, and every sample then reads
      * as below the band and snaps the output onto itself.
      */
+    check ( "Init to snap, from ten", deadbandInit ( &driver, 5.0f, DB_SNAP, 10.0f ) );
+    deadbandIteration ( &driver, 5.0f );
+    check ( "a fall to the edge of the band holds",
+            near ( deadbandGetOutput ( &driver ), 10.0f, 0.001f ) );
+    deadbandIteration ( &driver, 4.0f );
+    check ( "and one past it snaps to the sample",
+            near ( deadbandGetOutput ( &driver ), 4.0f, 0.001f ) );
+
     check ( "u32 Init just above zero",
             deadbandInitu32 ( &driveru32, 5u, DB_SNAP, 2u ) );
     deadbandIterationu32 ( &driveru32, 1u );
@@ -287,7 +295,249 @@ static void deadbandCase ( void )
             ( uint8_t ) ( deadbandGetOutputu32 ( &driveru32 ) == 0xFFFFFFFFu ) );
 }
 
+/* Moves towards in by at most step, in a width that cannot wrap. */
+static int64_t slewModel ( int64_t output, int64_t in, int64_t step )
+{
+    int64_t retVal = in;
+
+    if ( ( in - output ) > step )
+    {
+        retVal = output + step;
+    }
+    else if ( ( output - in ) > step )
+    {
+        retVal = output - step;
+    }
+    else
+    {
+        /* Intentionally blank. */
+    }
+
+    return ( retVal );
+}
+
+/* Holds inside the band and snaps or drags outside it, likewise. */
+static int64_t deadbandModel ( int64_t output, int64_t in, int64_t band, uint8_t mode )
+{
+    int64_t retVal = output;
+
+    if ( ( in - output ) > band )
+    {
+        retVal = ( mode == DB_DRAG ) ? ( in - band ) : in;
+    }
+    else if ( ( output - in ) > band )
+    {
+        retVal = ( mode == DB_DRAG ) ? ( in + band ) : in;
+    }
+    else
+    {
+        /* Intentionally blank. */
+    }
+
+    return ( retVal );
+}
+
+/*
+ * slew and deadband compare against a limit built from the output, and near
+ * the end of a range that limit has to stop rather than wrap. Here both integer
+ * widths of both are walked at random among values at the ends and the middle
+ * of their range, and compared with the same rule in sixty four bits, where
+ * nothing can wrap.
+ */
+static void rangeModelCase ( void )
+{
+    static const int32_t pointsi32[ 10 ] = { -2147483647 - 1, -2147483647, -2000000000, -7, 0,
+                                             7, 1000, 2000000000, 2147483646, 2147483647 };
+    static const uint32_t pointsu32[ 10 ] = { 0u, 1u, 7u, 1000u, 2147483647u, 2147483648u,
+                                              4000000000u, 4294967288u, 4294967294u, 4294967295u };
+    static const uint32_t widths[ 5 ] = { 1u, 6u, 900u, 300000000u, 2147483647u };
+    slewi32_t stepi32;
+    slewu32_t stepu32;
+    deadbandi32_t bandi32;
+    deadbandu32_t bandu32;
+    int64_t steppedi32 = 0;
+    int64_t steppedu32 = 0;
+    int64_t bandedi32 = 0;
+    int64_t bandedu32 = 0;
+    int64_t in = 0;
+    int64_t width = 0;
+    uint32_t state = 7u;
+    uint32_t pick = 0;
+    uint32_t w = 0;
+    uint32_t i = 0;
+    uint8_t mode = 0;
+    uint8_t slews = TRUE;
+    uint8_t bands = TRUE;
+
+    printf ( "slew and deadband at the ends of their range\n" );
+
+    for ( w = 0; w < 5u; ++w )
+    {
+        width = ( int64_t ) widths[ w ];
+
+        for ( mode = DB_SNAP; mode <= DB_DRAG; ++mode )
+        {
+            ( void ) slewIniti32 ( &stepi32, ( int32_t ) widths[ w ], 0 );
+            ( void ) slewInitu32 ( &stepu32, widths[ w ], 0u );
+            ( void ) deadbandIniti32 ( &bandi32, ( int32_t ) widths[ w ], mode, 0 );
+            ( void ) deadbandInitu32 ( &bandu32, widths[ w ], mode, 0u );
+            steppedi32 = 0;
+            steppedu32 = 0;
+            bandedi32 = 0;
+            bandedu32 = 0;
+
+            for ( i = 0; i < 3000u; ++i )
+            {
+                // Held for a few calls at a time, so a slew gets to arrive.
+                if ( ( i % 4u ) == 0u )
+                {
+                    state = ( state * 1103515245u ) + 12345u;
+                    pick = ( state >> 16 ) % 10u;
+                }
+
+                in = ( int64_t ) pointsi32[ pick ];
+                slewIterationi32 ( &stepi32, pointsi32[ pick ] );
+                deadbandIterationi32 ( &bandi32, pointsi32[ pick ] );
+                steppedi32 = slewModel ( steppedi32, in, width );
+                bandedi32 = deadbandModel ( bandedi32, in, width, mode );
+
+                in = ( int64_t ) pointsu32[ pick ];
+                slewIterationu32 ( &stepu32, pointsu32[ pick ] );
+                deadbandIterationu32 ( &bandu32, pointsu32[ pick ] );
+                steppedu32 = slewModel ( steppedu32, in, width );
+                bandedu32 = deadbandModel ( bandedu32, in, width, mode );
+
+                if ( ( ( int64_t ) slewGetOutputi32 ( &stepi32 ) != steppedi32 ) ||
+                     ( ( int64_t ) slewGetOutputu32 ( &stepu32 ) != steppedu32 ) )
+                {
+                    slews = FALSE;
+                }
+
+                if ( ( ( int64_t ) deadbandGetOutputi32 ( &bandi32 ) != bandedi32 ) ||
+                     ( ( int64_t ) deadbandGetOutputu32 ( &bandu32 ) != bandedu32 ) )
+                {
+                    bands = FALSE;
+                }
+            }
+        }
+    }
+
+    check ( "slew, both widths, against the same rule in sixty four bits", slews );
+    check ( "deadband, both widths and both modes, likewise", bands );
+
+    check ( "slewIniti32 refuses what slewInit refuses",
+            ( uint8_t ) ( ( slewIniti32 ( NULL, 1, 0 ) == FALSE ) &&
+                          ( slewIniti32 ( &stepi32, 0, 0 ) == FALSE ) &&
+                          ( slewIniti32 ( &stepi32, -1, 0 ) == FALSE ) ) );
+    check ( "deadbandIniti32 refuses what deadbandInit refuses",
+            ( uint8_t ) ( ( deadbandIniti32 ( NULL, 1, DB_SNAP, 0 ) == FALSE ) &&
+                          ( deadbandIniti32 ( &bandi32, -1, DB_SNAP, 0 ) == FALSE ) &&
+                          ( deadbandIniti32 ( &bandi32, 1, 99u, 0 ) == FALSE ) ) );
+}
+
 /* ---------------------------------------------------------------- median */
+
+/*
+ * All three widths over the same samples, against a window sorted from
+ * scratch on every call. The module never sorts: it takes one value out of an
+ * ordered copy and puts one in, and what that has to get right is a value
+ * that belongs in the middle and a window that has wrapped.
+ */
+static void medianModelCase ( void )
+{
+    median_t driver;
+    medianu32_t driveru32;
+    mediani32_t driveri32;
+    float buffer[ 7 ];
+    float sorted[ 7 ];
+    uint32_t bufferu32[ 7 ];
+    uint32_t sortedu32[ 7 ];
+    int32_t bufferi32[ 7 ];
+    int32_t sortedi32[ 7 ];
+    int32_t window[ 7 ] = { 0 };
+    uint32_t length = 0;
+    uint32_t step = 0;
+    uint32_t i = 0;
+    uint32_t below = 0;
+    uint32_t upTo = 0;
+    uint32_t j = 0;
+    uint32_t state = 3u;
+    int32_t value = 0;
+    int32_t middle = 0;
+    uint8_t ok = TRUE;
+
+    printf ( "median, every width against a window sorted from scratch\n" );
+
+    for ( length = 1u; length <= 7u; length += 2u )
+    {
+        ( void ) medianInit ( &driver, buffer, sorted, length, 0.0f );
+        ( void ) medianInitu32 ( &driveru32, bufferu32, sortedu32, length, 2147483648u );
+        ( void ) medianIniti32 ( &driveri32, bufferi32, sortedi32, length, 0 );
+
+        for ( i = 0; i < length; ++i )
+        {
+            window[ i ] = 0;
+        }
+
+        for ( step = 0; step < 2000u; ++step )
+        {
+            state = ( state * 1103515245u ) + 12345u;
+            value = ( int32_t ) ( ( state >> 16 ) % 41u ) - 20;
+
+            medianIteration ( &driver, ( float ) value * 0.5f );
+            medianIterationu32 ( &driveru32, 2147483648u + ( uint32_t ) value );
+            medianIterationi32 ( &driveri32, value * 100000000 );
+            window[ step % length ] = value;
+
+            // The middle one is the value with fewer than half the window
+            // below it and more than half at or below it.
+            for ( i = 0; i < length; ++i )
+            {
+                below = 0;
+                upTo = 0;
+
+                for ( j = 0; j < length; ++j )
+                {
+                    if ( window[ j ] < window[ i ] )
+                    {
+                        ++below;
+                    }
+                    if ( window[ j ] <= window[ i ] )
+                    {
+                        ++upTo;
+                    }
+                }
+
+                if ( ( below <= ( length / 2u ) ) && ( upTo > ( length / 2u ) ) )
+                {
+                    middle = window[ i ];
+                }
+            }
+
+            if ( ( medianGetOutput ( &driver ) != ( ( float ) middle * 0.5f ) ) ||
+                 ( medianGetOutputu32 ( &driveru32 ) != ( 2147483648u + ( uint32_t ) middle ) ) ||
+                 ( medianGetOutputi32 ( &driveri32 ) != ( middle * 100000000 ) ) )
+            {
+                ok = FALSE;
+            }
+        }
+    }
+
+    check ( "windows of one, three, five and seven", ok );
+
+    check ( "medianInitu32 refuses what medianInit refuses",
+            ( uint8_t ) ( ( medianInitu32 ( NULL, bufferu32, sortedu32, 5u, 0u ) == FALSE ) &&
+                          ( medianInitu32 ( &driveru32, NULL, sortedu32, 5u, 0u ) == FALSE ) &&
+                          ( medianInitu32 ( &driveru32, bufferu32, NULL, 5u, 0u ) == FALSE ) &&
+                          ( medianInitu32 ( &driveru32, bufferu32, sortedu32, 0u, 0u ) == FALSE ) &&
+                          ( medianInitu32 ( &driveru32, bufferu32, sortedu32, 4u, 0u ) == FALSE ) ) );
+    check ( "and so does medianIniti32",
+            ( uint8_t ) ( ( medianIniti32 ( NULL, bufferi32, sortedi32, 5u, 0 ) == FALSE ) &&
+                          ( medianIniti32 ( &driveri32, NULL, sortedi32, 5u, 0 ) == FALSE ) &&
+                          ( medianIniti32 ( &driveri32, bufferi32, NULL, 5u, 0 ) == FALSE ) &&
+                          ( medianIniti32 ( &driveri32, bufferi32, sortedi32, 0u, 0 ) == FALSE ) &&
+                          ( medianIniti32 ( &driveri32, bufferi32, sortedi32, 4u, 0 ) == FALSE ) ) );
+}
 
 static void medianCase ( void )
 {
@@ -572,6 +822,20 @@ static void alphabetai32Case ( void )
 
     check ( "a ramp far above the Q16 thirty two bit ceiling still tracks",
             tracked );
+
+    /*
+     * The velocity is reported in Q16, so int32_t runs out at 32768 counts a
+     * sample. A faster signal reads as the end of the range, in its own
+     * direction, rather than wrapping into the other one.
+     */
+    check ( "Init with both gains at one", alphabetaIniti32 ( &driver, 65536, 65536, 0 ) );
+    alphabetaIterationi32 ( &driver, 100000 );
+    check ( "a velocity past the top of the range saturates there",
+            ( uint8_t ) ( alphabetaGetVelocityi32 ( &driver ) == 2147483647 ) );
+    check ( "re-init", alphabetaIniti32 ( &driver, 65536, 65536, 0 ) );
+    alphabetaIterationi32 ( &driver, -100000 );
+    check ( "and one past the bottom, there",
+            ( uint8_t ) ( alphabetaGetVelocityi32 ( &driver ) == ( -2147483647 - 1 ) ) );
 }
 
 /* ---------------------------------------------------------------- biquad */
@@ -637,6 +901,19 @@ static void biquadCase ( void )
             ( uint8_t ) ( biquadInitLowPass ( &driver, 0.0f, 100.0f, 0.7071f ) == FALSE ) );
     check ( "a zero q is rejected",
             ( uint8_t ) ( biquadInitLowPass ( &driver, 1000.0f, 100.0f, 0.0f ) == FALSE ) );
+    check ( "and the other three designers refuse the same things",
+            ( uint8_t ) ( ( biquadInitHighPass ( NULL, 1000.0f, 100.0f, 0.7071f ) == FALSE ) &&
+                          ( biquadInitHighPass ( &driver, 1000.0f, 500.0f, 0.7071f ) == FALSE ) &&
+                          ( biquadInitBandPass ( NULL, 1000.0f, 100.0f, 10.0f ) == FALSE ) &&
+                          ( biquadInitBandPass ( &driver, 1000.0f, 100.0f, 0.0f ) == FALSE ) &&
+                          ( biquadInitNotch ( NULL, 1000.0f, 50.0f, 30.0f ) == FALSE ) &&
+                          ( biquadInitNotch ( &driver, 0.0f, 50.0f, 30.0f ) == FALSE ) ) );
+
+    /* Poles on the unit circle at dc: there is no settled value to compute. */
+    check ( "Init an integrator", biquadInit ( &driver, 1.0f, 0.0f, 0.0f, -1.0f, 0.0f ) );
+    biquadReset ( &driver, 1234.0f );
+    check ( "a zero dc denominator clears rather than divides",
+            near ( biquadGetOutput ( &driver ), 0.0f, 0.0f ) );
 
     /* Mains notch: 50 Hz has to vanish while 60 Hz walks through. */
     check ( "notch design", biquadInitNotch ( &driver, 1000.0f, 50.0f, 30.0f ) );
@@ -972,6 +1249,18 @@ static void biquadi32Case ( void )
     check ( "a zero dc denominator clears rather than divides",
             ( uint8_t ) ( biquadGetOutputi32 ( &driver ) == 0 ) );
 
+    /*
+     * A denominator below zero, which only an unstable set gives. The settled
+     * value is -32767.84 in Q16, which rounds to -32768 and is then half a
+     * count, so the output is minus one if half the divisor was added on the
+     * right side and zero if it was not.
+     */
+    check ( "Init a set whose dc denominator is negative",
+            biquadIniti32 ( &driver, 100000, 0, 0, -265537, 0 ) );
+    biquadReseti32 ( &driver, 1 );
+    check ( "a negative denominator still rounds to nearest",
+            ( uint8_t ) ( biquadGetOutputi32 ( &driver ) == -1 ) );
+
     /* The response itself, which is the whole point of the module. */
     check ( "Init the notch for its response", biquadIniti32 ( &driver, BQ_NOTCH ) );
     check ( "the notch cuts its own frequency by better than 50 dB",
@@ -1059,7 +1348,11 @@ int main ( void )
     printf ( "\n" );
     deadbandCase ( );
     printf ( "\n" );
+    rangeModelCase ( );
+    printf ( "\n" );
     medianCase ( );
+    printf ( "\n" );
+    medianModelCase ( );
     printf ( "\n" );
     alphabetaCase ( );
     printf ( "\n" );

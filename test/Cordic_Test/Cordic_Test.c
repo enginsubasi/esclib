@@ -450,6 +450,37 @@ static void rotateCase ( void )
             ( uint8_t ) ( near ( x, -10000, TRIG_TOLERANCE ) &&
                           near ( y, 0, TRIG_TOLERANCE ) ) );
 
+    x = 10000;
+    y = 0;
+    cordicRotate ( &x, &y, 0xC0000000u );
+    check ( "three quarters is a quarter the other way",
+            ( uint8_t ) ( near ( x, 0, TRIG_TOLERANCE ) &&
+                          near ( y, -10000, TRIG_TOLERANCE ) ) );
+
+    /*
+     * Any angle plus a quarter turn is that angle's answer swapped and
+     * negated, whichever quadrant it lands in. The turn and the residual are
+     * taken apart in the module, so this goes through all four of them.
+     */
+    x = 123456;
+    y = -65432;
+    ax = x;
+    ay = y;
+    cordicRotate ( &x, &y, 0xD2345678u );
+    cordicRotate ( &ax, &ay, 0x12345678u );
+    check ( "three quarter turns on top of any angle",
+            ( uint8_t ) ( near ( x, ay, 4 ) && near ( y, -ax, 4 ) ) );
+
+    /*
+     * A vector longer than int32_t can hold in one component. The length
+     * saturates instead of wrapping into the opposite direction.
+     */
+    x = CORDIC_TEST_MIN;
+    y = CORDIC_TEST_MIN;
+    cordicRotate ( &x, &y, 0x20000000u );
+    check ( "a component past the bottom of the range saturates there",
+            ( uint8_t ) ( y == CORDIC_TEST_MIN ) );
+
     /* An eighth, where both components are the length over the root of two. */
     x = 65536;
     y = 0;

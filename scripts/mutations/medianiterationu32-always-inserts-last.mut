@@ -1,0 +1,83 @@
+# what: A new sample goes to the end of the ordered copy rather than to its place in it, so the middle entry is no longer the median.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/filter/median.c
+TEST FilterSet_Test
+--- FIND
+    uint32_t oldest = 0;
+
+    oldest = driver->buffer[ driver->index ];
+    driver->buffer[ driver->index ] = newData;
+
+    ++driver->index;
+
+    if ( driver->index >= driver->length )
+    {
+        driver->index = 0;
+    }
+    else
+    {
+        /* Intentionally blank. */
+    }
+
+    position = 0;
+
+    for ( i = 0; i < driver->length; ++i )
+    {
+        if ( driver->sorted[ i ] == oldest )
+        {
+            position = i;
+            break;
+        }
+    }
+
+    for ( i = position; i < ( driver->length - 1u ); ++i )
+    {
+        driver->sorted[ i ] = driver->sorted[ i + 1u ];
+    }
+
+    position = driver->length - 1u;
+
+    for ( i = 0; i < ( driver->length - 1u ); ++i )
+    {
+        if ( driver->sorted[ i ] > newData )
+--- REPLACE
+    uint32_t oldest = 0;
+
+    oldest = driver->buffer[ driver->index ];
+    driver->buffer[ driver->index ] = newData;
+
+    ++driver->index;
+
+    if ( driver->index >= driver->length )
+    {
+        driver->index = 0;
+    }
+    else
+    {
+        /* Intentionally blank. */
+    }
+
+    position = 0;
+
+    for ( i = 0; i < driver->length; ++i )
+    {
+        if ( driver->sorted[ i ] == oldest )
+        {
+            position = i;
+            break;
+        }
+    }
+
+    for ( i = position; i < ( driver->length - 1u ); ++i )
+    {
+        driver->sorted[ i ] = driver->sorted[ i + 1u ];
+    }
+
+    position = driver->length - 1u;
+
+    for ( i = 0; i < ( driver->length - 1u ); ++i )
+    {
+        if ( ( driver->sorted[ i ] > newData ) && ( i == driver->length ) )
+--- END

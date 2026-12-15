@@ -1,0 +1,25 @@
+# what: matrixAdd checks its two operands against each other and not against the result, so a smaller result is written past its end.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/matrix/matrixlib.c
+TEST MatrixLib_Test
+--- FIND
+uint8_t matrixAdd ( const mtrx_t* const a, const mtrx_t* const b, mtrx_t* result )
+{
+    uint8_t retVal = FALSE;
+    uint32_t i = 0;
+    uint32_t total = 0;
+
+    if ( ( a->rows == b->rows ) && ( a->cols == b->cols ) &&
+            ( a->rows == result->rows ) && ( a->cols == result->cols ) )
+--- REPLACE
+uint8_t matrixAdd ( const mtrx_t* const a, const mtrx_t* const b, mtrx_t* result )
+{
+    uint8_t retVal = FALSE;
+    uint32_t i = 0;
+    uint32_t total = 0;
+
+    if ( ( a->rows == b->rows ) && ( a->cols == b->cols ) &&
+            ( a->rows != 0u ) )
+--- END

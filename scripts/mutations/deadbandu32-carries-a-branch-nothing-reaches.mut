@@ -1,0 +1,18 @@
+# what: A saturation that no input can reach is put back. Every test passes with it there, and only the coverage gate says the line never runs.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/filter/deadband.c
+TEST scripts/coverage.sh
+--- FIND
+            // below the output and cannot wrap.
+            driver->output = newData + driver->threshold;
+--- REPLACE
+            // below the output and cannot wrap.
+            driver->output = newData + driver->threshold;
+
+            if ( driver->output < newData )
+            {
+                driver->output = UINT32_MAX;
+            }
+--- END

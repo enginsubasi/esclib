@@ -1,0 +1,11 @@
+# what: matrixInverse does not check the shape of its scratch matrix, which it writes a whole copy of the input into.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/matrix/matrixlib.c
+TEST MatrixLib_Test
+--- FIND
+            ( result->cols == a->cols ) && ( scratch->rows == a->rows ) &&
+--- REPLACE
+            ( result->cols == a->cols ) && ( scratch->rows != 0u ) &&
+--- END

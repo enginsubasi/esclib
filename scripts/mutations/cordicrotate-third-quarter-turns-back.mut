@@ -1,0 +1,19 @@
+# what: The three quarter turn is applied as a quarter turn, so a rotation in the last quadrant comes out reversed.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/math/cordic.c
+TEST Cordic_Test
+--- FIND
+        else if ( quadrant == 3u )
+        {
+            swap = xi;
+            xi = yi;
+            yi = -swap;
+--- REPLACE
+        else if ( quadrant == 3u )
+        {
+            swap = xi;
+            xi = -yi;
+            yi = swap;
+--- END

@@ -70,6 +70,12 @@ jobs:
           UBSAN_OPTIONS: print_stacktrace=1
         run: sh run_tests.sh
 
+      # Every line of every module runs in some test, which is a stronger claim
+      # than the one check.sh makes: that one is satisfied by a test that names
+      # a function in a printf.
+      - name: Coverage
+        run: sh scripts/coverage.sh
+
       # C99 pedantically, and every header and module through a C++ compiler.
       # The extern "C" block every header carries is a promise to a C++ caller
       # and this is the only thing that checks it was kept. There is no
@@ -123,6 +129,7 @@ jobs:
           dash -n run_tests.sh
           dash -n scripts/analyze.sh
           dash -n scripts/check.sh
+          dash -n scripts/coverage.sh
           dash -n scripts/doc.sh
           dash -n scripts/mutate.sh
           dash -n scripts/portable.sh

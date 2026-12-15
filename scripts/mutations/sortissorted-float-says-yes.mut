@@ -1,0 +1,29 @@
+# what: The float sortIsSorted answers TRUE for any array. Its two integer widths were tested and it had never been run.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/sort/sort.c
+TEST SortSearch_Test
+--- FIND
+uint8_t sortIsSorted ( const float* const array, uint32_t length )
+{
+    uint8_t retVal = TRUE;
+    uint32_t i = 0;
+
+    for ( i = 1; i < length; ++i )
+    {
+        if ( array[ i - 1u ] > array[ i ] )
+        {
+            retVal = FALSE;
+--- REPLACE
+uint8_t sortIsSorted ( const float* const array, uint32_t length )
+{
+    uint8_t retVal = TRUE;
+    uint32_t i = 0;
+
+    for ( i = 1; i < length; ++i )
+    {
+        if ( array[ i - 1u ] > array[ i ] )
+        {
+            retVal = TRUE;
+--- END

@@ -1,0 +1,11 @@
+# what: A squared magnitude that rounding has taken below zero is stored as the power, and its root reads as a nan.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/filter/goertzel.c
+TEST FirGoertzel_Test
+--- FIND
+            squared = 0.0f;
+--- REPLACE
+            squared = squared * 1.0f;
+--- END

@@ -192,6 +192,10 @@ static void initCase ( void )
 
     check ( "the i32 Init rejects a NULL driver",
             ( uint8_t ) ( interpIniti32 ( NULL, duplicatei32, yAnyi32, 4u ) == FALSE ) );
+    check ( "the i32 Init rejects either table missing and a length of one",
+            ( uint8_t ) ( ( interpIniti32 ( &driveri32, NULL, yAnyi32, 4u ) == FALSE ) &&
+                          ( interpIniti32 ( &driveri32, yAnyi32, NULL, 4u ) == FALSE ) &&
+                          ( interpIniti32 ( &driveri32, yAnyi32, yAnyi32, 1u ) == FALSE ) ) );
     check ( "the i32 Init rejects a duplicated x",
             ( uint8_t ) ( interpIniti32 ( &driveri32, duplicatei32, yAnyi32, 4u ) == FALSE ) );
     check ( "and the i32 driver was left alone", isSentineli32 ( &driveri32 ) );

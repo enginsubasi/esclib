@@ -192,6 +192,35 @@ static void floatCancellationCase ( void )
             near ( rmsGetAcRms ( &driver ), 1.0f, 1e-3f ) );
 }
 
+/*
+ * Where the float variant stops being accurate, and the two things it still
+ * has to get right there. The first sample of a block is the offset, so a
+ * first sample far from the rest puts the cancellation back that the offset is
+ * there to remove.
+ *
+ * One sample at zero and 65535 at a tenth is such a block. Its true variance
+ * is a tenth squared over 65536, and what is left of it in single precision is
+ * rounding, which here lands below zero. A square root of that is a nan, and a
+ * nan in a reading passes every limit downstream.
+ */
+static void floatOutlierCase ( void )
+{
+    rms_t driver;
+    float level [ 1 ] = { 0.1f };
+
+    printf ( "a block whose first sample is the odd one out\n" );
+
+    ( void ) rmsInit ( &driver, 65536u );
+    rmsIteration ( &driver, 0.0f );
+    feed ( &driver, level, 1u, 65535u );
+
+    check ( "the block completes", rmsIsReady ( &driver ) );
+    check ( "a variance rounded below zero reads as none, not as a nan",
+            ( uint8_t ) ( rmsGetAcRms ( &driver ) == 0.0f ) );
+    check ( "and the RMS is still the level",
+            near ( rmsGetRms ( &driver ), 0.1f, 1e-3f ) );
+}
+
 /* ---------------------------------------------------------- float blocks */
 
 static void floatBlockCase ( void )
@@ -376,6 +405,8 @@ int main ( void )
     floatValueCase ( );
     printf ( "\n" );
     floatCancellationCase ( );
+    printf ( "\n" );
+    floatOutlierCase ( );
     printf ( "\n" );
     floatBlockCase ( );
     printf ( "\n" );

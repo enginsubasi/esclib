@@ -1,0 +1,11 @@
+# what: Half of a negative denominator is added with its sign, so the settled value rounds away from the nearest count.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/filter/biquad.c
+TEST FilterSet_Test
+--- FIND
+            half = -half;
+--- REPLACE
+            half = half + 0;
+--- END

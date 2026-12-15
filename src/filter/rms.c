@@ -3,7 +3,7 @@
   *
   * @file      rms.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.1
+  * @version   0.1.2
   * @date      16/09/2026
   *
   * @brief     Mean, RMS and AC RMS of a signal, accumulated block by block as
@@ -16,6 +16,8 @@
   * 16/09/2026 Created. @n
   * 07/11/2026 The int32_t square is checked now, by scripts/int16.sh @n
   *            on a build whose int is sixteen bits. No code change. @n
+  * 15/12/2026 The limit of the first sample offset measured and written @n
+  *            down. No code change. @n
   *
   * @note      statistic already computes a mean and a standard deviation, and
   *            this is not a copy of it: statVariance wants the whole block in
@@ -55,6 +57,15 @@
   *            within the signal's own swing of the mean, and the first is the
   *            one available without storing anything. Welford's method would
   *            also fix it, at the price of a divide on every sample.
+  *
+  * @note      That argument has a limit, and it is a block whose first sample
+  *            is an outlier. The offset is then far from the mean and the two
+  *            large numbers are back. The worst case is one sample at zero and
+  *            every other at one constant level: the AC RMS is within a part in
+  *            ten thousand at 64 samples and 0.13 percent at 256, is 1.9
+  *            percent out at 1024 and 47 percent at 4096, and means nothing
+  *            past that. A signal that can start a block that way wants a block
+  *            of a few hundred samples, or the integer variant, which is exact.
   *
   * @note      The integer variant takes **int16_t**, and it is the first width
   *            of that name in this library. The type is the precondition: it is

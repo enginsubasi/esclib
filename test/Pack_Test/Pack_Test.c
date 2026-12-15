@@ -39,6 +39,7 @@ static const uint8_t allOnes[ 4 ] = { 0xFFu, 0xFFu, 0xFFu, 0xFFu };
 static const uint8_t signBitFirst[ 4 ] = { 0x80u, 0x00u, 0x00u, 0x00u };
 static const uint8_t signBitLast[ 4 ] = { 0x00u, 0x00u, 0x00u, 0x80u };
 static const uint8_t maxPositive[ 4 ] = { 0x7Fu, 0xFFu, 0xFFu, 0xFFu };
+static const uint8_t maxPositiveLast[ 4 ] = { 0xFFu, 0xFFu, 0xFFu, 0x7Fu };
 
 /*
  * An HX711 load cell reading of minus ten counts. This is the pattern that
@@ -161,6 +162,10 @@ static void read24Case ( void )
     check ( "0x7FFFFF is positive and 0x800000 is not",
             ( uint8_t ) ( ( packGetI24be ( maxPositive, 0u ) > 0 ) &&
                           ( packGetI24be ( signBitFirst, 0u ) < 0 ) ) );
+
+    check ( "and the same boundary in little endian",
+            ( uint8_t ) ( ( packGetI24le ( maxPositiveLast, 1u ) == 8388607 ) &&
+                          ( packGetI24le ( signBitLast, 1u ) == -8388608 ) ) );
 
     check ( "little endian 24 bit reads the third byte as the high one",
             ( uint8_t ) ( packGetU24le ( signBitLast, 1u ) == 0x800000uL ) );

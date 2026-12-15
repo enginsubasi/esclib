@@ -358,6 +358,129 @@ static void i32Case ( void )
             ok );
 }
 
+/*
+ * Every width against the same queue written the obvious way: an array that
+ * shifts down on a read. Short capacities, both behaviours, and a pattern of
+ * adds and reads that takes the two indices through every relation they can
+ * have, which is where a ring goes wrong: the length once the writer has
+ * wrapped and the reader has not, and an overwrite that wraps either of them.
+ */
+static void modelCase ( void )
+{
+    circBufu32_t driveru32;
+    circBufu8_t driveru8;
+    circBufi32_t driveri32;
+    uint32_t storeu32[ 5 ];
+    uint8_t storeu8[ 5 ];
+    int32_t storei32[ 5 ];
+    uint32_t queue[ 5 ] = { 0 };
+    uint32_t outu32 = 0;
+    uint8_t outu8 = 0;
+    int32_t outi32 = 0;
+    uint32_t held = 0;
+    uint32_t capacity = 0;
+    uint32_t step = 0;
+    uint32_t i = 0;
+    uint32_t state = 1u;
+    uint32_t next = 0;
+    uint8_t behaviour = 0;
+    uint8_t wanted = FALSE;
+    uint8_t status = 0;
+    uint8_t ok = TRUE;
+
+    printf ( "circBuf, every width against a plain queue\n" );
+
+    for ( behaviour = BB_OVERWRITE; behaviour <= BB_STOP; ++behaviour )
+    {
+        ok = TRUE;
+
+        for ( capacity = 1u; capacity <= 5u; ++capacity )
+        {
+            ( void ) circBufInitu32 ( &driveru32, storeu32, capacity, behaviour );
+            ( void ) circBufInitu8 ( &driveru8, storeu8, capacity, behaviour );
+            ( void ) circBufIniti32 ( &driveri32, storei32, capacity, behaviour );
+            held = 0;
+
+            for ( step = 0; step < 2000u; ++step )
+            {
+                state = ( state * 1103515245u ) + 12345u;
+
+                if ( ( ( state >> 16 ) % 5u ) < 3u )
+                {
+                    next = ( state >> 20 ) & 0x7Fu;
+                    wanted = TRUE;
+
+                    if ( ( held == capacity ) && ( behaviour == BB_STOP ) )
+                    {
+                        wanted = FALSE;
+                    }
+                    else
+                    {
+                        if ( held == capacity )
+                        {
+                            for ( i = 1u; i < held; ++i )
+                            {
+                                queue[ i - 1u ] = queue[ i ];
+                            }
+                            --held;
+                        }
+
+                        queue[ held ] = next;
+                        ++held;
+                    }
+
+                    if ( ( circBufAddu32 ( &driveru32, next ) != wanted ) ||
+                         ( circBufAddu8 ( &driveru8, ( uint8_t ) next ) != wanted ) ||
+                         ( circBufAddi32 ( &driveri32, -( int32_t ) next ) != wanted ) )
+                    {
+                        ok = FALSE;
+                    }
+                }
+                else
+                {
+                    wanted = ( uint8_t ) ( held != 0u );
+                    next = 0;
+
+                    if ( wanted == TRUE )
+                    {
+                        next = queue[ 0 ];
+                        for ( i = 1u; i < held; ++i )
+                        {
+                            queue[ i - 1u ] = queue[ i ];
+                        }
+                        --held;
+                    }
+
+                    if ( ( circBufReadu32 ( &driveru32, &outu32 ) != wanted ) ||
+                         ( circBufReadu8 ( &driveru8, &outu8 ) != wanted ) ||
+                         ( circBufReadi32 ( &driveri32, &outi32 ) != wanted ) ||
+                         ( outu32 != next ) || ( outu8 != next ) ||
+                         ( outi32 != -( int32_t ) next ) )
+                    {
+                        ok = FALSE;
+                    }
+                }
+
+                status = ( held == 0u ) ? BS_EMPTY :
+                                ( ( held == capacity ) ? BS_FULL : BS_NOTEMPTY );
+
+                if ( ( circBufGetLengthu32 ( &driveru32 ) != held ) ||
+                     ( circBufGetLengthu8 ( &driveru8 ) != held ) ||
+                     ( circBufGetLengthi32 ( &driveri32 ) != held ) ||
+                     ( circBufGetStatusu32 ( &driveru32 ) != status ) ||
+                     ( circBufGetStatusu8 ( &driveru8 ) != status ) ||
+                     ( circBufGetStatusi32 ( &driveri32 ) != status ) )
+                {
+                    ok = FALSE;
+                }
+            }
+        }
+
+        check ( ( behaviour == BB_STOP ) ? "refusing the newest when full" :
+                                           "dropping the oldest when full", ok );
+    }
+}
+
 int main ( void )
 {
     initCase ( );
@@ -369,6 +492,8 @@ int main ( void )
     u8Case ( );
     printf ( "\n" );
     i32Case ( );
+    printf ( "\n" );
+    modelCase ( );
 
     printf ( "\n" );
 

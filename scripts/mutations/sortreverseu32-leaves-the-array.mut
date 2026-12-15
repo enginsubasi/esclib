@@ -1,0 +1,25 @@
+# what: sortReverseu32 swaps nothing. It had only ever been called on arrays of zero and one element.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/sort/sort.c
+TEST SortSearch_Test
+--- FIND
+void sortReverseu32 ( uint32_t* array, uint32_t length )
+{
+    uint32_t i = 0;
+    uint32_t j = 0;
+
+    if ( length > 1u )
+    {
+        j = length - 1u;
+--- REPLACE
+void sortReverseu32 ( uint32_t* array, uint32_t length )
+{
+    uint32_t i = 0;
+    uint32_t j = 0;
+
+    if ( length > 1u )
+    {
+        j = 0;
+--- END

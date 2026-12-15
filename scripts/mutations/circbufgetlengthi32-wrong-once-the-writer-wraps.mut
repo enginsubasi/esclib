@@ -1,0 +1,39 @@
+# what: The number held is taken the wrong way round once the writer has wrapped and the reader has not.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/buffer/circBuf.c
+TEST Buffer_Test
+--- FIND
+uint32_t circBufGetLengthi32 ( const circBufi32_t* const driver )
+{
+    uint32_t retVal = 0;
+
+    if ( driver->status == BS_FULL )
+    {
+        retVal = driver->capacity;
+    }
+    else if ( driver->wp >= driver->rp )
+    {
+        retVal = ( driver->wp - driver->rp );
+    }
+    else
+    {
+        retVal = driver->wp + ( driver->capacity - driver->rp );
+--- REPLACE
+uint32_t circBufGetLengthi32 ( const circBufi32_t* const driver )
+{
+    uint32_t retVal = 0;
+
+    if ( driver->status == BS_FULL )
+    {
+        retVal = driver->capacity;
+    }
+    else if ( driver->wp >= driver->rp )
+    {
+        retVal = ( driver->wp - driver->rp );
+    }
+    else
+    {
+        retVal = driver->rp - driver->wp;
+--- END

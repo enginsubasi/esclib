@@ -1,0 +1,11 @@
+# what: A velocity past 32768 counts a sample wraps into the other direction instead of saturating.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/filter/alphabeta.c
+TEST FilterSet_Test
+--- FIND
+        retVal = 2147483647;
+--- REPLACE
+        retVal = ( int32_t ) ( uint32_t ) driver->velocity;
+--- END

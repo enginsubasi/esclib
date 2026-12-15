@@ -362,7 +362,9 @@ awk '
             total += n
             for ( k = 1; k <= n; ++k )
             {
-                if ( whole !~ ( "driver->" list[ k ] " *(\\[[^]]*\\])? *=[^=]" ) )
+                # An element written through a pointer is not the pointer
+                # written, so a subscript does not count.
+                if ( whole !~ ( "driver->" list[ k ] " *=[^=]" ) )
                 {
                     print "NOT WRITTEN  " name " leaves " type[ name ] "." list[ k ]
                 }

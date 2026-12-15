@@ -314,6 +314,18 @@ static void i32Case ( void )
     complexDivi32 ( &a, &b, &r );
     check ( "one over three is a third, not zero", sameI ( &r, 21845, 0 ) );
 
+    /* To nearest on both sides of zero, and away from it on a half. */
+    complexIniti32 ( &a, 2, -2 );
+    complexDivi32 ( &a, &b, &r );
+    check ( "two thirds of a count is one, with the sign it had",
+            sameI ( &r, 1, -1 ) );
+    complexIniti32 ( &a, 1, -1 );
+    complexDivi32 ( &a, &b, &r );
+    check ( "and one third of a count is none", sameI ( &r, 0, 0 ) );
+    complexIniti32 ( &b, 2 * CQ_ONE, 0 );
+    complexDivi32 ( &a, &b, &r );
+    check ( "a half goes away from zero either way", sameI ( &r, 1, -1 ) );
+
     /*
      * Saturation rather than wrapping. A wrapped phasor changes sign, which
      * for a power reading is the wrong direction of flow.

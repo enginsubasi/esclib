@@ -3,7 +3,7 @@
   *
   * @file      deadband.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.2.0
+  * @version   0.2.1
   * @date      02/08/2026
   *
   * @brief     Deadband filter.
@@ -27,6 +27,8 @@
   *            and i32 only, while emaf and median next to it @n
   *            carried all three widths. Both ends saturate; an @n
   *            unsigned step below zero wraps rather than clipping. @n
+  * 15/12/2026 A saturation that could not be reached is removed from @n
+  *            deadbandIterationu32. The coverage gate found it. @n
   *
   ******************************************************************************
   */
@@ -306,20 +308,9 @@ void deadbandIterationu32 ( deadbandu32_t* driver, uint32_t newData )
     {
         if ( driver->mode == DB_DRAG )
         {
-            /*
-             * newData is below lower, which is at least zero, so it may sit
-             * closer to zero than one threshold. Adding would be safe in
-             * range here, but the saturation is written out so the reader
-             * does not have to reconstruct that argument.
-             */
-            if ( newData > ( UINT32_MAX - driver->threshold ) )
-            {
-                driver->output = UINT32_MAX;
-            }
-            else
-            {
-                driver->output = newData + driver->threshold;
-            }
+            // newData is below output less the threshold, so the sum stays
+            // below the output and cannot wrap.
+            driver->output = newData + driver->threshold;
         }
         else
         {
