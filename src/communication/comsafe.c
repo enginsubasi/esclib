@@ -3,7 +3,7 @@
   *
   * @file      comsafe.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.0
+  * @version   0.1.1
   * @date      18/03/2023
   *
   * @brief     Safe communication framework.
@@ -16,6 +16,9 @@
   * 15/09/2026 Implemented. The file had held a banner and nothing @n
   *            else since 2023, and comsafe.h declared no types at @n
   *            all. @n
+  * 15/12/2026 Bug fix. comsafeBuildFrame checked the length by adding @n
+  *            the overhead to it, so a length that had gone below @n
+  *            zero wrapped to a small sum and was let through. @n
   *
   * @note      This is the black channel pattern. The transport underneath —
   *            comstxetx, a UART, a CAN bus, anything — is treated as opaque
@@ -179,6 +182,9 @@ uint8_t comsafeInit ( comsafe_t* driver, uint8_t* rxBuffer, uint8_t* txBuffer,
  *          payload together, so none of the three can be altered without it
  *          showing. Computing it over the payload alone would leave the id and
  *          the sequence — the two fields this layer exists for — unprotected.
+ * @note    The length is compared with the room left rather than added to the
+ *          overhead, because the sum wraps. comsafeInit proved txSize is the
+ *          larger of the two.
  */
 uint8_t comsafeBuildFrame ( comsafe_t* driver, const uint8_t* const payload,
                             uint32_t length, uint32_t* frameLength )
@@ -188,7 +194,7 @@ uint8_t comsafeBuildFrame ( comsafe_t* driver, const uint8_t* const payload,
     uint16_t check = 0;
 
     if ( ( driver != NULL ) && ( payload != NULL ) && ( length != 0 ) &&
-            ( ( length + COMSAFE_OVERHEAD ) <= driver->txSize ) )
+            ( length <= ( driver->txSize - COMSAFE_OVERHEAD ) ) )
     {
         driver->txBuffer[ COMSAFE_ID_HIGH ] =
                 ( uint8_t ) ( ( driver->connectionId >> 8 ) & 0xFFu );

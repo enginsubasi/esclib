@@ -581,6 +581,14 @@ static void buildCase ( void )
     check ( "an empty unit is refused",
             ( uint8_t ) ( commodbusBuildFrame ( &driver, 17u, pdu, 0u, &built )
                           == FALSE ) );
+    /*
+     * A length a caller took below zero. Adding the overhead to it wraps to a
+     * small number, so a check written as a sum lets it through and then
+     * writes four thousand million bytes over a buffer of a few.
+     */
+    check ( "nor one whose length has gone below zero",
+            ( uint8_t ) ( commodbusBuildFrame ( &driver, 17u, pdu, 0xFFFFFFFEu, &built )
+                          == FALSE ) );
 
     /*
      * The round trip: what this module builds, it accepts. The two halves are

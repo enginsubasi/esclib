@@ -1,0 +1,11 @@
+# what: An escaped byte is counted as one, so a frame that only its escapes make too long is written past the end of the transmit buffer.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/communication/comstxetx.c
+TEST Protocol_Test
+--- FIND
+                needed = 2;
+--- REPLACE
+                needed = 1;
+--- END

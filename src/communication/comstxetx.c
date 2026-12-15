@@ -3,7 +3,7 @@
   *
   * @file      comstxetx.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   1.0.0
+  * @version   1.0.1
   * @date      26/08/2020
   *
   * @brief     Basic STX, ETX communication framework.
@@ -41,6 +41,10 @@
   *            check bytes. Existing callers will not compile, which @n
   *            is deliberate: a format change that still compiled @n
   *            would corrupt a working link silently. @n
+  * 15/12/2026 Bug fix. comstxetxBuildFrame ran its check over the @n
+  *            whole payload before it asked whether that could fit, @n
+  *            so a length that had gone below zero read far past @n
+  *            the end of it. @n
   *
   ******************************************************************************
   */
@@ -357,7 +361,8 @@ void comstxetxTimeoutCounter ( comstxetx_t* driver )
  * @note    On FALSE the contents of txBuffer are undefined and frameLength is
  *          set to zero. The function does not pre-check the worst case of
  *          1 + 2 * ( length + 2 ) + 1, because that would refuse frames that
- *          fit comfortably whenever few payload bytes need an escape.
+ *          fit comfortably whenever few payload bytes need an escape. It does
+ *          pre-check the best case, length + 4, which no escaping can improve.
  * @note    It does not transmit. comstxetx has no transmission trigger the
  *          way comat does; the buffer is filled and the length reported, and
  *          sending is the caller's.
@@ -377,7 +382,18 @@ uint8_t comstxetxBuildFrame ( comstxetx_t* driver, const uint8_t* const payload,
     uint32_t out = 0;
     uint8_t check[ COMSTXETX_CHECKSUM_SIZE ];
 
-    if ( ( driver != NULL ) && ( payload != NULL ) && ( frameLength != NULL ) )
+    if ( ( driver == NULL ) || ( payload == NULL ) || ( frameLength == NULL ) )
+    {
+        retVal = FALSE;
+    }
+    else if ( length > ( driver->txSize - COMSTXETX_MIN_TX_SIZE ) )
+    {
+        // Not even with no byte escaped, and the check below would read all
+        // of it first.
+        *frameLength = 0;
+        retVal = FALSE;
+    }
+    else
     {
         sum = driver->checksum ( payload, length );
         check[ 0 ] = ( uint8_t ) ( sum & 0xFFu );
@@ -443,10 +459,6 @@ uint8_t comstxetxBuildFrame ( comstxetx_t* driver, const uint8_t* const payload,
             *frameLength = 0;
             retVal = FALSE;
         }
-    }
-    else
-    {
-        retVal = FALSE;
     }
 
     return ( retVal );

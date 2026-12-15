@@ -269,6 +269,15 @@ static void refusalCase ( void )
                                        cobsEncodedSize ( 16u ) - 1u,
                                        &encodedLength ) == FALSE ) );
 
+    /*
+     * The worst case is a sum, and past 4278124286 bytes it wraps to a small
+     * one. No payload is that long, but a length can be, and a capacity
+     * compared with the wrapped size alone would let it through.
+     */
+    check ( "and a length whose worst case wraps is refused",
+            ( uint8_t ) ( cobsEncode ( payload, 4278124288u, encoded,
+                                       BUFFER_SIZE, &encodedLength ) == FALSE ) );
+
     /* And refused before anything was written into it. */
     for ( i = 0u; i < BUFFER_SIZE; ++i )
     {

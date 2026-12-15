@@ -1,0 +1,11 @@
+# what: The same wrapped sum in commodbusBuildFrame.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/communication/commodbus.c
+TEST ComModbus_Test
+--- FIND
+         ( length <= ( driver->txSize - 1u - COMMODBUS_CHECK_SIZE ) ) )
+--- REPLACE
+         ( ( length + 1u + COMMODBUS_CHECK_SIZE ) <= driver->txSize ) )
+--- END

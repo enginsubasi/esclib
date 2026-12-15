@@ -154,6 +154,15 @@ static void buildCase ( void )
             ( uint8_t ) ( comsafeBuildFrame ( &driver, payload,
                             16u - COMSAFE_OVERHEAD + 1u, &length ) == FALSE ) );
 
+    /*
+     * A length a caller took below zero. Adding the overhead to it wraps to a
+     * small number, so a check written as a sum lets it through and then
+     * writes four thousand million bytes over a buffer of a few.
+     */
+    check ( "a length that has gone below zero is rejected",
+            ( uint8_t ) ( comsafeBuildFrame ( &driver, payload,
+                            0xFFFFFFFEu, &length ) == FALSE ) );
+
     check ( "building", comsafeBuildFrame ( &driver, payload, 3u, &length ) );
     check ( "the frame is the payload plus the overhead",
             ( uint8_t ) ( length == ( 3u + COMSAFE_OVERHEAD ) ) );
@@ -269,6 +278,13 @@ static void failureCase ( void )
             comsafeInit ( &sender, rxS, txS, 16u, 16u, TEST_ID, 10u, sumCheck ) );
     check ( "init the receiver",
             comsafeInit ( &receiver, rxR, txR, 16u, 16u, TEST_ID, 10u, sumCheck ) );
+
+    /* Nothing to check, and nothing to count it against. */
+    check ( "a NULL driver is refused",
+            ( uint8_t ) ( comsafeCheckFrame ( NULL, frame, 8u ) == FALSE ) );
+    check ( "and so is a NULL frame, which is a caller mistake and not a failure",
+            ( uint8_t ) ( ( comsafeCheckFrame ( &receiver, NULL, 8u ) == FALSE ) &&
+                          ( comsafeGetState ( &receiver ) != CS_FAILED ) ) );
 
     /* A corrupted payload byte. */
     length = buildInto ( &sender, txS, frame );

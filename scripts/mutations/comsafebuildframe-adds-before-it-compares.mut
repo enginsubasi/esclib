@@ -1,0 +1,11 @@
+# what: The payload length is checked by adding the overhead to it, which wraps for a length that has gone below zero. The sum is small, the frame is let through, and the copy runs four thousand million bytes past a buffer of a few.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/communication/comsafe.c
+TEST ComSafe_Test
+--- FIND
+            ( length <= ( driver->txSize - COMSAFE_OVERHEAD ) ) )
+--- REPLACE
+            ( ( length + COMSAFE_OVERHEAD ) <= driver->txSize ) )
+--- END

@@ -177,6 +177,13 @@ static void buildCase ( void )
             ( uint8_t ) ( comsecBuildFrame ( &driver, payload, 0u, &length ) == FALSE ) );
     check ( "a payload that does not fit is rejected",
             ( uint8_t ) ( comsecBuildFrame ( &driver, payload, 32u, &length ) == FALSE ) );
+    /*
+     * A length a caller took below zero. Adding the overhead to it wraps to a
+     * small number, so a check written as a sum lets it through and then
+     * writes four thousand million bytes over a buffer of a few.
+     */
+    check ( "a length that has gone below zero is rejected",
+            ( uint8_t ) ( comsecBuildFrame ( &driver, payload, 0xFFFFFFFEu, &length ) == FALSE ) );
     check ( "as a length failure",
             ( uint8_t ) ( comsecGetLastError ( &driver ) == ( uint8_t ) CSEC_LENGTH ) );
     check ( "and a rejected build did not spend a counter value",

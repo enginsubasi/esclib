@@ -3,7 +3,7 @@
   *
   * @file      commodbus.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.0
+  * @version   0.1.1
   * @date      15/09/2026
   *
   * @brief     Modbus RTU framing, with the check function injected.
@@ -13,6 +13,9 @@
   *
   * @par History
   * 15/09/2026 Created. @n
+  * 15/12/2026 Bug fix. commodbusBuildFrame checked the length by adding @n
+  *            the overhead to it, so a length that had gone below @n
+  *            zero wrapped to a small sum and was let through. @n
   *
   * @note      This is the framing and nothing above it. There are no function
   *            codes here, no register map and no exception responses, and that
@@ -323,6 +326,10 @@ void commodbusEvaluate ( commodbus_t* driver )
  *          because the same module frames both halves of the conversation: a
  *          device answering uses its own address and one asking uses somebody
  *          else's.
+ *
+ * @note    The length is compared with the room left rather than added to the
+ *          overhead, because the sum wraps. commodbusInit proved txSize holds
+ *          at least the address and the check.
  */
 uint8_t commodbusBuildFrame ( commodbus_t* driver, uint8_t address,
                               const uint8_t* const pdu, uint32_t length,
@@ -333,7 +340,7 @@ uint8_t commodbusBuildFrame ( commodbus_t* driver, uint8_t address,
     uint16_t check = 0u;
 
     if ( ( length > 0u ) &&
-         ( ( length + 1u + COMMODBUS_CHECK_SIZE ) <= driver->txSize ) )
+         ( length <= ( driver->txSize - 1u - COMMODBUS_CHECK_SIZE ) ) )
     {
         driver->txBuffer[ 0 ] = address;
 

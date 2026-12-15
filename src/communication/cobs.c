@@ -3,7 +3,7 @@
   *
   * @file      cobs.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.2.0
+  * @version   0.2.1
   * @date      16/09/2026
   *
   * @brief     Consistent overhead byte stuffing: a payload with one byte value
@@ -18,6 +18,9 @@
   *            and a frame that ends on a full run, the two frames @n
   *            the encoder never writes, so every payload has @n
   *            exactly one frame. Found by the fuzz harness. @n
+  * 15/12/2026 Bug fix. cobsEncode checked the length by adding @n
+  *            the overhead to it, so a length that had gone below @n
+  *            zero wrapped to a small sum and was let through. @n
   *
   * @note      This answers the same question comstxetx answers and gives a
   *            different answer, and the difference is a number rather than a
@@ -87,6 +90,10 @@
  *          it does not depend on what the payload holds — which is the whole
  *          difference from an escaping scheme, where the same question has no
  *          answer short of twice the payload.
+ *
+ * @note    The sum wraps once length passes 4278124286, so a length that has
+ *          gone below zero can report a small size. cobsEncode does not rely
+ *          on it there.
  */
 uint32_t cobsEncodedSize ( uint32_t length )
 {
@@ -122,7 +129,8 @@ uint8_t cobsEncode ( const uint8_t* const source, uint32_t length,
     uint32_t codeIndex = 0u;
     uint32_t code = 1u;
 
-    if ( cobsEncodedSize ( length ) <= capacity )
+    // The first comparison is for a length so large that the size wraps.
+    if ( ( length < capacity ) && ( cobsEncodedSize ( length ) <= capacity ) )
     {
         for ( read = 0u; read < length; ++read )
         {

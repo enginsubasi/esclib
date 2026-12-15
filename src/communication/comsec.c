@@ -3,7 +3,7 @@
   *
   * @file      comsec.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.1
+  * @version   0.1.2
   * @date      13/09/2022
   *
   * @brief     Authenticated framing with replay protection.
@@ -24,6 +24,9 @@
   *            carried could never fire and a compiler was free to @n
   *            delete it. Found reading the receive path for the @n
   *            fuzz harness. @n
+  * 15/12/2026 Bug fix. comsecBuildFrame checked the length by adding @n
+  *            the overhead to it, so a length that had gone below @n
+  *            zero wrapped to a small sum and was let through. @n
   *
   * @note      **This module contains no cryptography.** It is the framing
   *            around one: a session id, a monotonic counter and a tag, with
@@ -226,7 +229,7 @@ uint8_t comsecBuildFrame ( comsec_t* driver, const uint8_t* const payload,
 {
     uint8_t retVal = FALSE;
     uint32_t i = 0;
-    uint32_t total = 0;
+    uint32_t overhead = 0;
 
     if ( ( driver == NULL ) || ( payload == NULL ) || ( length == 0 ) )
     {
@@ -240,9 +243,11 @@ uint8_t comsecBuildFrame ( comsec_t* driver, const uint8_t* const payload,
     }
     else
     {
-        total = length + COMSEC_HEADER + ( uint32_t ) driver->tagSize;
+        overhead = COMSEC_HEADER + ( uint32_t ) driver->tagSize;
 
-        if ( total <= driver->txSize )
+        // Compared with the room left, because length plus overhead can wrap.
+        // comsecInit proved txSize is the larger of the two.
+        if ( length <= ( driver->txSize - overhead ) )
         {
             ++driver->txCounter;
 
@@ -270,7 +275,7 @@ uint8_t comsecBuildFrame ( comsec_t* driver, const uint8_t* const payload,
 
             if ( frameLength != NULL )
             {
-                ( *frameLength ) = total;
+                ( *frameLength ) = length + overhead;
             }
             else
             {

@@ -1,0 +1,11 @@
+# what: cobsEncode compares only the worst case with the capacity. The worst case is a sum that wraps for a length near the top of uint32_t, so it reads as a handful of bytes.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/communication/cobs.c
+TEST Cobs_Test
+--- FIND
+    if ( ( length < capacity ) && ( cobsEncodedSize ( length ) <= capacity ) )
+--- REPLACE
+    if ( cobsEncodedSize ( length ) <= capacity )
+--- END

@@ -804,12 +804,28 @@ static void sxBuildGuardCase ( void )
             ( uint8_t ) ( comstxetxBuildFrame ( &driver, NULL, 1u, &wireLength ) == FALSE ) );
     check ( "a NULL length pointer is rejected",
             ( uint8_t ) ( comstxetxBuildFrame ( &driver, payload, 1u, NULL ) == FALSE ) );
+    /*
+     * A length a caller took below zero. The check is computed over
+     * the payload before any of it is written, so an unbounded length reads
+     * four thousand million bytes past the end of it.
+     */
+    check ( "a length that has gone below zero is rejected",
+            ( uint8_t ) ( comstxetxBuildFrame ( &driver, payload, 0xFFFFFFFEu, &wireLength ) == FALSE ) );
+    check ( "and reports a frame of nothing", ( uint8_t ) ( wireLength == 0u ) );
 
     /*
-     * Every payload byte equals STX, so each one costs two wire bytes. The
-     * frame would need 1 + 12 + at least 2 + 1 bytes and the buffer holds 8.
+     * Four bytes would exactly fill the eight with the STX, the check and the
+     * ETX, and every one of these equals STX and costs two. Nothing but the
+     * escaping says this frame does not fit.
      */
-    check ( "a frame that would overflow txBuffer is refused",
+    check ( "a frame that only escaping makes too long is refused",
+            ( uint8_t ) ( comstxetxBuildFrame ( &driver, payload, 4u,
+                                                &wireLength ) == FALSE ) );
+    check ( "and the reported length is zeroed",
+            ( uint8_t ) ( wireLength == 0u ) );
+
+    wireLength = 99u;
+    check ( "a frame that would not fit without an escape either is refused",
             ( uint8_t ) ( comstxetxBuildFrame ( &driver, payload,
                                                 ( uint32_t ) sizeof ( payload ),
                                                 &wireLength ) == FALSE ) );
