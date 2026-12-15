@@ -1,0 +1,22 @@
+# what: The division rounds by adding half the divisor to the numerator first, which overflows when the numerator is already near the end of int64_t. The largest number over itself comes out as minus one.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/complex/complex.c
+TEST ComplexMath_Test
+--- FIND
+    retVal = numerator / denominator;
+    rest = numerator % denominator;
+--- REPLACE
+    /* mutant: half is added before the division */
+    if ( numerator >= 0 )
+    {
+        retVal = ( numerator + ( denominator / 2 ) ) / denominator;
+    }
+    else
+    {
+        retVal = ( numerator - ( denominator / 2 ) ) / denominator;
+    }
+
+    rest = 0;
+--- END

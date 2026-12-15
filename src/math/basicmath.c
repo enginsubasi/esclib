@@ -3,7 +3,7 @@
   *
   * @file      basicmath.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.3.1
+  * @version   0.3.2
   * @date      03/06/2020
   *
   * @brief     Basic mathematics function library file.
@@ -43,6 +43,11 @@
   * 15/09/2026 mathLerpi32 added, the fixed point half of the last @n
   *            scalar that had only a float width. Its t is Q16; @n
   *            from and to stay in plain units. @n
+  * 15/12/2026 Bug fix. mathMapi32 formed the product of two spans in @n
+  *            int64_t and it reaches 2^64, so two ranges wider than @n
+  *            three thousand million mapped to the wrong end. Its @n
+  *            result and mathLerpi32's are also added up in a width @n
+  *            that holds them. @n
   *
   * @note      Every array function returns zero for a zero length array.
   *            The scalar primitives at the end of this file take values
@@ -851,57 +856,84 @@ float mathMap ( float value, float inLow, float inHigh, float outLow, float outH
  * @param[in] outHigh  High end of that range.
  * @return  The rescaled value rounded to the nearest integer, or outLow when
  *          the input range has zero width.
- * @note    Every intermediate is int64_t, the subtractions included. This is
- *          the same exposure interp's integer path has: a twelve bit reading
- *          scaled to millivolts already reaches seven digits, and the
+ * @note    Every intermediate is sixty four bits, the subtractions included.
+ *          This is the same exposure interp's integer path has: a twelve bit
+ *          reading scaled to millivolts already reaches seven digits, and the
  *          product overflows an int32_t long before either range looks
  *          unreasonable.
- * @note    The division rounds to nearest rather than truncating toward
- *          zero, so the rounding follows the sign of the numerator. The
- *          denominator may be negative here, unlike in interp, so its
- *          magnitude is taken first.
+ * @note    The three differences are split into a magnitude and one sign
+ *          between them, because any of the three may be negative here and
+ *          the product of two magnitudes reaches 2^64, which is inside
+ *          uint64_t and twice what int64_t holds.
+ * @note    The division rounds the magnitude to nearest rather than
+ *          truncating, so a half goes away from zero in either direction.
  * @note    Like the float variant this does not clamp, and either range may
- *          descend.
+ *          descend. A value far enough outside the input range maps to
+ *          something int32_t does not hold, and that wraps; mathClampi32 on
+ *          the value first is what prevents it.
  */
 int32_t mathMapi32 ( int32_t value, int32_t inLow, int32_t inHigh, int32_t outLow, int32_t outHigh )
 {
     int32_t retVal = 0;
-    int64_t num = 0;
-    int64_t den = 0;
-    int64_t half = 0;
+    int64_t run = 0;
+    int64_t rise = 0;
+    int64_t span = 0;
+    uint64_t quotient = 0;
+    uint8_t negative = FALSE;
 
-    den = ( int64_t ) inHigh - ( int64_t ) inLow;
+    run = ( int64_t ) value - ( int64_t ) inLow;
+    rise = ( int64_t ) outHigh - ( int64_t ) outLow;
+    span = ( int64_t ) inHigh - ( int64_t ) inLow;
 
-    if ( den == 0 )
+    if ( span == 0 )
     {
         retVal = outLow;
     }
     else
     {
-        num = ( ( int64_t ) value - ( int64_t ) inLow ) *
-              ( ( int64_t ) outHigh - ( int64_t ) outLow );
-
-        half = den / 2;
-
-        if ( half < 0 )
+        if ( run < 0 )
         {
-            half = -half;
+            run = -run;
+            negative = ( uint8_t ) ( negative ^ TRUE );
         }
         else
         {
             /* Intentionally blank */
         }
 
-        if ( num >= 0 )
+        if ( rise < 0 )
         {
-            num += half;
+            rise = -rise;
+            negative = ( uint8_t ) ( negative ^ TRUE );
         }
         else
         {
-            num -= half;
+            /* Intentionally blank */
         }
 
-        retVal = outLow + ( int32_t ) ( num / den );
+        if ( span < 0 )
+        {
+            span = -span;
+            negative = ( uint8_t ) ( negative ^ TRUE );
+        }
+        else
+        {
+            /* Intentionally blank */
+        }
+
+        quotient = ( ( ( uint64_t ) run * ( uint64_t ) rise ) +
+                     ( ( uint64_t ) span / 2u ) ) / ( uint64_t ) span;
+
+        // Added up unsigned, where a result past int32_t wraps rather than
+        // being undefined.
+        if ( negative == TRUE )
+        {
+            retVal = ( int32_t ) ( ( uint32_t ) outLow - ( uint32_t ) quotient );
+        }
+        else
+        {
+            retVal = ( int32_t ) ( ( uint32_t ) outLow + ( uint32_t ) quotient );
+        }
     }
 
     return ( retVal );
@@ -977,7 +1009,9 @@ int32_t mathLerpi32 ( int32_t from, int32_t to, int32_t t )
         num -= ( MATH_LERP_ONE / 2 );
     }
 
-    retVal = from + ( int32_t ) ( num / MATH_LERP_ONE );
+    // Added up unsigned, where a result past int32_t wraps rather than being
+    // undefined. The step alone can be wider than int32_t.
+    retVal = ( int32_t ) ( ( uint32_t ) from + ( uint32_t ) ( num / MATH_LERP_ONE ) );
 
     return ( retVal );
 }

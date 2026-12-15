@@ -335,6 +335,33 @@ static void i32Case ( void )
             sameI ( &r, 2147483647, 0 ) );
 
     /*
+     * The top of the range, where the intermediates are within a bit of the
+     * end of int64_t. A number over itself is one wherever it sits, and the
+     * division used to answer minus one here: half the divisor was added to a
+     * numerator that had no room left for it, so it wrapped and took the sign
+     * of the quotient with it.
+     */
+    complexIniti32 ( &a, 2147483647, 2147483647 );
+    complexDivi32 ( &a, &a, &r );
+    check ( "the largest number over itself is one, not minus one",
+            sameI ( &r, CQ_ONE, 0 ) );
+
+    complexIniti32 ( &b, 2147483647, -2147483647 );
+    complexDivi32 ( &a, &b, &r );
+    check ( "and over its conjugate is i", sameI ( &r, 0, CQ_ONE ) );
+
+    /*
+     * One step further: both components at INT32_MIN is the only operand whose
+     * two products do not fit in int64_t once they are added.
+     */
+    complexIniti32 ( &a, -2147483647 - 1, -2147483647 - 1 );
+    complexDivi32 ( &a, &a, &r );
+    check ( "the same at the bottom of the range", sameI ( &r, CQ_ONE, 0 ) );
+    complexMuli32 ( &a, &a, &r );
+    check ( "where the product saturates",
+            sameI ( &r, 0, 2147483647 ) );
+
+    /*
      * The multiply is safe with an aliased result, unlike matrixMul, because
      * both parts are computed into locals before either field is written.
      */

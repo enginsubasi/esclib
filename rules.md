@@ -145,7 +145,15 @@ modules of their own.
 - An integer **division** rounds to nearest rather than truncating, and accounts
   for the sign of the divisor where the divisor may be negative. `mathMapi32`,
   `mathLerpi32` and `interpCalculatei32` all add half the magnitude of the
-  divisor before dividing, which is the form to copy.
+  divisor before dividing, which is the form to copy where the numerator has
+  room for it. Where it may not, round from the remainder instead, as
+  `complexDivi32` does: the half is one more addition that can overflow.
+- **Two differences of `int32_t` values multiply to nearly 2^64**, which is
+  inside `uint64_t` and twice what `int64_t` holds. Where both may span the
+  range, multiply magnitudes and carry the sign beside them.
+- A fixed-point path is tested at the ends of `int32_t` and not only in the
+  middle, and against an exact model. The answer there can be wrong by a whole
+  range while every ordinary value is right.
 - A Q16 **shift** may truncate where the half LSB it loses does not accumulate,
   and `emafIterationi32` and `alphabetaIterationi32` do. It rounds where the
   loss does accumulate: `biquadIterationi32` shifts inside a feedback path and

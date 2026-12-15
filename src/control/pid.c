@@ -3,7 +3,7 @@
   *
   * @file      pid.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.3.0
+  * @version   0.3.1
   * @date      23/07/2020
   *
   * @brief     PID control.
@@ -32,6 +32,10 @@
   *            no FPU. It carries no ts: the integral is a running @n
   *            sum of errors and the derivative a plain difference, @n
   *            so the caller folds the period into the gains. @n
+  * 15/12/2026 Bug fix. pidControli32 took the derivative in int32_t, @n
+  *            which an error crossing from one end of the range to @n
+  *            the other overflows, and the limit then held a small @n
+  *            number of the wrong sign. @n
   *
   ******************************************************************************
   */
@@ -486,9 +490,15 @@ uint8_t pidChangeLimitsi32 ( pidci32_t* driver, int32_t pPartMaxLimit, int32_t p
  *          error overflows before anything bounds it, and an int32_t
  *          accumulator would wrap to a large negative value and hand the
  *          clamp a number from the wrong end.
+ * @note    The derivative is limited in int64_t for the same moment and the
+ *          same reason: two errors at opposite ends of int32_t differ by more
+ *          than it holds.
  * @note    Each gain product is formed in int64_t before it is shifted back
  *          down. A gain of ten against an error of ten thousand already
- *          exceeds thirty two bits once the gain is in Q16.
+ *          exceeds thirty two bits once the gain is in Q16. The three are then
+ *          added in int64_t, which has room for any one of them at its largest
+ *          and for all three while gain times limit stays below 2^61 in each.
+ *          A gain of a thousand against a limit of a thousand million does.
  * @note    The shift is an arithmetic one on a signed value, which the C
  *          standard leaves to the implementation and every compiler this
  *          library targets defines. emafIterationi32 relies on it too.
@@ -497,6 +507,7 @@ uint8_t pidChangeLimitsi32 ( pidci32_t* driver, int32_t pPartMaxLimit, int32_t p
 void pidControli32 ( pidci32_t* driver, int32_t error )
 {
     int64_t sum = 0;
+    int64_t change = 0;
 
     driver->error = error;
 
@@ -535,20 +546,20 @@ void pidControli32 ( pidci32_t* driver, int32_t error )
     }
 
     // Calculate derivative part. Again one call is one period.
-    driver->partD = driver->error - driver->lastError;
+    change = ( int64_t ) driver->error - ( int64_t ) driver->lastError;
 
     // Control derivative range.
-    if ( driver->partD > driver->dMax )
+    if ( change > ( int64_t ) driver->dMax )
     {
         driver->partD = driver->dMax;
     }
-    else if ( driver->partD < driver->dMin )
+    else if ( change < ( int64_t ) driver->dMin )
     {
         driver->partD = driver->dMin;
     }
     else
     {
-        /* Intentionally blank. */
+        driver->partD = ( int32_t ) change;
     }
 
     // Calculate PID output value.

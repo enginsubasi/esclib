@@ -3,7 +3,7 @@
   *
   * @file      interp.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.0.3
+  * @version   0.0.4
   * @date      05/08/2026
   *
   * @brief     Linear interpolation over an ascending table.
@@ -22,6 +22,10 @@
   * 05/08/2026 Float compute path: interpCalculate and interpInRange. @n
   * 05/08/2026 Integer compute path: interpCalculatei32 and @n
   *            interpInRangei32, for parts with no FPU. @n
+  * 15/12/2026 Bug fix. The product of the two spans reaches 2^64 and @n
+  *            was formed in int64_t, so a segment wider than three @n
+  *            thousand million on both axes answered from its far @n
+  *            end. The magnitudes are uint64_t now. @n
   *
   ******************************************************************************
   */
@@ -298,15 +302,19 @@ static uint32_t interpBracketi32 ( const int32_t* const xTable, uint32_t length,
  * @param[in]  driver   Initialized interpolator.
  * @param[in]  x        Value to look up.
  * @return  The interpolated y, rounded to the nearest integer.
- * @note    Every intermediate is int64_t, the subtractions included. The
- *          bracket is narrow, but the table's own span can fill an int32_t,
- *          and a difference taken in int32_t would overflow before the
- *          widening could help.
+ * @note    Every intermediate is sixty four bits, the subtractions included.
+ *          The bracket is narrow, but the table's own span can fill an
+ *          int32_t, and a difference taken in int32_t would overflow before
+ *          the widening could help.
+ * @note    The product is **unsigned**, with the direction of y carried beside
+ *          it. Two spans of nearly 2^32 multiply to nearly 2^64, which is
+ *          inside uint64_t and twice what int64_t holds.
  * @note    The division rounds to nearest rather than truncating toward
  *          zero. Truncation would bias every result toward the lower node
  *          and double the worst case error of an integer table. The divisor
  *          is always positive because interpInit proved the strict ascent,
- *          so the rounding only has to follow the sign of the numerator.
+ *          and rounding the magnitude makes a half go away from zero
+ *          whichever way y runs.
  * @note    A 64 bit multiply and divide are library calls on a 32 bit core
  *          rather than instructions. That is the cost of this variant, and
  *          it is still cheaper than an FPU the part does not have.
@@ -315,8 +323,9 @@ int32_t interpCalculatei32 ( const interpi32_t* const driver, int32_t x )
 {
     int32_t retVal = 0;
     uint32_t i = 0;
-    int64_t num = 0;
-    int64_t den = 0;
+    int64_t rise = 0;
+    uint64_t num = 0;
+    uint64_t den = 0;
 
     if ( x <= driver->xTable[ 0 ] )
     {
@@ -330,20 +339,23 @@ int32_t interpCalculatei32 ( const interpi32_t* const driver, int32_t x )
     {
         i = interpBracketi32 ( driver->xTable, driver->length, x );
 
-        num = ( ( int64_t ) x - ( int64_t ) driver->xTable[ i ] ) *
-              ( ( int64_t ) driver->yTable[ i + 1u ] - ( int64_t ) driver->yTable[ i ] );
-        den = ( int64_t ) driver->xTable[ i + 1u ] - ( int64_t ) driver->xTable[ i ];
+        num = ( uint64_t ) ( ( int64_t ) x - ( int64_t ) driver->xTable[ i ] );
+        den = ( uint64_t ) ( ( int64_t ) driver->xTable[ i + 1u ] -
+                             ( int64_t ) driver->xTable[ i ] );
+        rise = ( int64_t ) driver->yTable[ i + 1u ] - ( int64_t ) driver->yTable[ i ];
 
-        if ( num >= 0 )
+        if ( rise >= 0 )
         {
-            num += ( den / 2 );
+            num = ( ( num * ( uint64_t ) rise ) + ( den / 2u ) ) / den;
+
+            retVal = ( int32_t ) ( ( int64_t ) driver->yTable[ i ] + ( int64_t ) num );
         }
         else
         {
-            num -= ( den / 2 );
-        }
+            num = ( ( num * ( uint64_t ) ( -rise ) ) + ( den / 2u ) ) / den;
 
-        retVal = driver->yTable[ i ] + ( int32_t ) ( num / den );
+            retVal = ( int32_t ) ( ( int64_t ) driver->yTable[ i ] - ( int64_t ) num );
+        }
     }
 
     return ( retVal );

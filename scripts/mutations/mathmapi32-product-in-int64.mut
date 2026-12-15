@@ -1,0 +1,13 @@
+# what: The product of the two spans is formed signed, so mapping the int32 range onto itself answers from the wrong end past the middle.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/math/basicmath.c
+TEST Math_Test
+--- FIND
+        quotient = ( ( ( uint64_t ) run * ( uint64_t ) rise ) +
+                     ( ( uint64_t ) span / 2u ) ) / ( uint64_t ) span;
+--- REPLACE
+        quotient = ( uint64_t ) ( ( int64_t ) ( ( ( uint64_t ) run * ( uint64_t ) rise ) +
+                     ( ( uint64_t ) span / 2u ) ) / span );
+--- END

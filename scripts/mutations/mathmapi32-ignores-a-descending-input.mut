@@ -1,0 +1,12 @@
+# what: The sign of the input span is dropped along with its magnitude, so a descending input range maps in the wrong direction.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/math/basicmath.c
+TEST Math_Test
+--- FIND
+            span = -span;
+            negative = ( uint8_t ) ( negative ^ TRUE );
+--- REPLACE
+            span = -span;
+--- END

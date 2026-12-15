@@ -438,6 +438,28 @@ static void mapCase ( void )
             ( uint8_t ) ( mathMapi32 ( 5, 10, 0, 0, 100 ) == 50 ) );
     check ( "and rounds to nearest with a negative denominator",
             ( uint8_t ) ( mathMapi32 ( 1, 2, 0, 0, 1 ) == 1 ) );
+
+    /*
+     * Both ranges as wide as int32_t allows. The product of the two spans is
+     * then just under 2^64, which is twice what int64_t holds, and the result
+     * came back from the far end of the output range.
+     */
+    check ( "the whole int32 range maps onto itself",
+            ( uint8_t ) ( ( mathMapi32 ( 2147483647, -2147483647 - 1, 2147483647,
+                                         -2147483647 - 1, 2147483647 ) == 2147483647 ) &&
+                          ( mathMapi32 ( 2000000000, -2147483647 - 1, 2147483647,
+                                         -2147483647 - 1, 2147483647 ) == 2000000000 ) ) );
+    check ( "a range of 3.2e9 maps onto itself, where the wrap shows most",
+            ( uint8_t ) ( ( mathMapi32 ( 1500000000, -1600000000, 1600000000,
+                                         -1600000000, 1600000000 ) == 1500000000 ) &&
+                          ( mathMapi32 ( 1500000000, -1600000000, 1600000000,
+                                         1600000000, -1600000000 ) == -1500000000 ) ) );
+    check ( "and onto itself reversed",
+            ( uint8_t ) ( ( mathMapi32 ( 2147483647, -2147483647 - 1, 2147483647,
+                                         2147483647, -2147483647 - 1 ) == ( -2147483647 - 1 ) ) &&
+                          ( mathMapi32 ( 2000000000, 2147483647, -2147483647 - 1,
+                                         -2147483647 - 1, 2147483647 ) == -2000000001 ) ) );
+
     check ( "the float variant takes a descending input range too",
             nearly ( mathMap ( 5.0f, 10.0f, 0.0f, 0.0f, 100.0f ), 50.0f ) );
 }

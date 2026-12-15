@@ -3,7 +3,7 @@
   *
   * @file      complex.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.0
+  * @version   0.1.1
   * @date      09/08/2022
   *
   * @brief     Complex number library.
@@ -30,6 +30,12 @@
   *            arithmetic operations only. The polar pair needs a @n
   *            fixed point atan2 and sin, which is a CORDIC and a @n
   *            module of its own rather than a width of this one. @n
+  * 15/12/2026 Bug fix. complexDivi32 added half the divisor to a @n
+  *            numerator that could already be at the end of int64_t, @n
+  *            so the largest number over itself came out as minus @n
+  *            one. The rounding is taken from the remainder now, @n
+  *            and the one sum of products that does not fit, with @n
+  *            every component at INT32_MIN, is held. @n
   *
   ******************************************************************************
   */
@@ -185,6 +191,11 @@ void complexFromPolar ( complex_t* prm1, float r, float a )
 #define COMPLEX_MAX     2147483647
 #define COMPLEX_MIN     ( -2147483647 - 1 )
 
+/* INT32_MIN squared, and the largest int64_t, which is one less than two of
+   them added together. */
+#define COMPLEX_PEAK    ( ( ( int64_t ) 1 ) << 62 )
+#define COMPLEX_MAX64   ( ( COMPLEX_PEAK - 1 ) + COMPLEX_PEAK )
+
 /**
  * @brief   Brings a 64-bit result back into int32_t, saturating at both ends.
  * @param[in] value  Result to narrow.
@@ -218,8 +229,11 @@ static int32_t complexSaturate ( int64_t value )
  * @param[in] value  Product of two Q16 values.
  * @return  The same quantity in Q16.
  * @note    The negative branch takes the magnitude first, so the rounding is
- *          symmetric about zero. This is the form biquadIterationi32,
- *          firIterationi32 and q16 all use.
+ *          symmetric about zero, as it is in biquadIterationi32,
+ *          firIterationi32 and q16.
+ * @note    The positive branch takes the half from the last bit shifted out
+ *          rather than adding it beforehand, which is the same rounding and
+ *          works on a value that has no room above it.
  */
 static int64_t complexShiftRound ( int64_t value )
 {
@@ -227,11 +241,72 @@ static int64_t complexShiftRound ( int64_t value )
 
     if ( value >= 0 )
     {
-        retVal = ( value + COMPLEX_HALF ) >> COMPLEX_Q;
+        retVal = ( value >> COMPLEX_Q ) +
+                    ( ( value >> ( COMPLEX_Q - 1 ) ) & 1 );
     }
     else
     {
         retVal = - ( ( -value + COMPLEX_HALF ) >> COMPLEX_Q );
+    }
+
+    return ( retVal );
+}
+
+/**
+ * @brief   Adds two products of Q16 values, held at the top of int64_t.
+ * @param[in] a  First product.
+ * @param[in] b  Second product.
+ * @return  a + b, or the largest int64_t where that does not fit.
+ * @note    Only one pair of products does not fit: both of them INT32_MIN
+ *          squared, which is 2^62 each and 2^63 together. The result is one
+ *          count of Q32 short there, and complexShiftRound rounds that count
+ *          back.
+ */
+static int64_t complexAddProducts ( int64_t a, int64_t b )
+{
+    int64_t retVal = 0;
+
+    if ( ( a == COMPLEX_PEAK ) && ( b == COMPLEX_PEAK ) )
+    {
+        retVal = COMPLEX_MAX64;
+    }
+    else
+    {
+        retVal = a + b;
+    }
+
+    return ( retVal );
+}
+
+/**
+ * @brief   Divides a Q32 quantity by a positive Q16 one, rounding to nearest.
+ * @param[in] numerator    Quantity to divide.
+ * @param[in] denominator  Divisor, above zero.
+ * @return  The quotient, in Q16.
+ * @note    The half comes from the remainder rather than from adding half the
+ *          divisor first. The two round alike, and this one has nothing to
+ *          overflow: a numerator near the end of int64_t is what a large
+ *          phasor over another large one gives.
+ */
+static int64_t complexDivideRound ( int64_t numerator, int64_t denominator )
+{
+    int64_t retVal = 0;
+    int64_t rest = 0;
+
+    retVal = numerator / denominator;
+    rest = numerator % denominator;
+
+    if ( rest >= ( denominator - rest ) )
+    {
+        ++retVal;
+    }
+    else if ( ( -rest ) >= ( denominator + rest ) )
+    {
+        --retVal;
+    }
+    else
+    {
+        /* Intentionally blank */
     }
 
     return ( retVal );
@@ -302,8 +377,9 @@ void complexMuli32 ( const complexi32_t* const cprm1, const complexi32_t* const 
     re = ( ( ( int64_t ) cprm1->re ) * ( ( int64_t ) cprm2->re ) ) -
             ( ( ( int64_t ) cprm1->im ) * ( ( int64_t ) cprm2->im ) );
 
-    im = ( ( ( int64_t ) cprm1->re ) * ( ( int64_t ) cprm2->im ) ) +
-            ( ( ( int64_t ) cprm1->im ) * ( ( int64_t ) cprm2->re ) );
+    im = complexAddProducts (
+            ( ( int64_t ) cprm1->re ) * ( ( int64_t ) cprm2->im ),
+            ( ( int64_t ) cprm1->im ) * ( ( int64_t ) cprm2->re ) );
 
     result->re = complexSaturate ( complexShiftRound ( re ) );
     result->im = complexSaturate ( complexShiftRound ( im ) );
@@ -332,53 +408,24 @@ void complexDivi32 ( const complexi32_t* const cprm1, const complexi32_t* const 
     int64_t denominator = 0;
     int64_t re = 0;
     int64_t im = 0;
-    int64_t half = 0;
 
-    denominator = complexShiftRound (
-            ( ( ( int64_t ) cprm2->re ) * ( ( int64_t ) cprm2->re ) ) +
-            ( ( ( int64_t ) cprm2->im ) * ( ( int64_t ) cprm2->im ) ) );
+    denominator = complexShiftRound ( complexAddProducts (
+            ( ( int64_t ) cprm2->re ) * ( ( int64_t ) cprm2->re ),
+            ( ( int64_t ) cprm2->im ) * ( ( int64_t ) cprm2->im ) ) );
 
     if ( denominator != 0 )
     {
-        re = ( ( ( int64_t ) cprm1->re ) * ( ( int64_t ) cprm2->re ) ) +
-                ( ( ( int64_t ) cprm1->im ) * ( ( int64_t ) cprm2->im ) );
+        re = complexAddProducts (
+                ( ( int64_t ) cprm1->re ) * ( ( int64_t ) cprm2->re ),
+                ( ( int64_t ) cprm1->im ) * ( ( int64_t ) cprm2->im ) );
 
         im = ( ( ( int64_t ) cprm1->im ) * ( ( int64_t ) cprm2->re ) ) -
                 ( ( ( int64_t ) cprm1->re ) * ( ( int64_t ) cprm2->im ) );
 
         /* Both products are already Q32, so dividing by a Q16 denominator
            leaves a Q16 quotient with no shift of its own. */
-        half = denominator / 2;
-
-        if ( half < 0 )
-        {
-            half = -half;
-        }
-        else
-        {
-            /* Intentionally blank */
-        }
-
-        if ( re >= 0 )
-        {
-            re += half;
-        }
-        else
-        {
-            re -= half;
-        }
-
-        if ( im >= 0 )
-        {
-            im += half;
-        }
-        else
-        {
-            im -= half;
-        }
-
-        result->re = complexSaturate ( re / denominator );
-        result->im = complexSaturate ( im / denominator );
+        result->re = complexSaturate ( complexDivideRound ( re, denominator ) );
+        result->im = complexSaturate ( complexDivideRound ( im, denominator ) );
     }
     else
     {

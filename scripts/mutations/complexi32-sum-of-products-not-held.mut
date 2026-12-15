@@ -1,0 +1,19 @@
+# what: Two products of INT32_MIN squared are added without being held. The sum is 2^63, one past the end of int64_t, so the denominator of a division comes out negative and a product changes sign.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/complex/complex.c
+TEST ComplexMath_Test
+--- FIND
+    if ( ( a == COMPLEX_PEAK ) && ( b == COMPLEX_PEAK ) )
+    {
+        retVal = COMPLEX_MAX64;
+    }
+    else
+    {
+        retVal = a + b;
+    }
+--- REPLACE
+    /* mutant: the one sum that does not fit is let through */
+    retVal = ( int64_t ) ( ( uint64_t ) a + ( uint64_t ) b );
+--- END

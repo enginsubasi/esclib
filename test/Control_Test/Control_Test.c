@@ -617,6 +617,24 @@ static void pidFixedPointCase ( void )
     check ( "and it is still positive, so it never went round the bottom",
             ( uint8_t ) ( pidGetOutputi32 ( &driver ) > 0 ) );
 
+    /*
+     * The derivative has the same exposure for the same moment. An error that
+     * crosses from one end to the other moves by more than int32_t holds, and
+     * a difference taken in int32_t wraps to a small number of the wrong sign
+     * before the limit is applied to it.
+     */
+    check ( "kd of 1.0 with the derivative limited to 100",
+            pidIniti32 ( &driver, 0, 0, 65536,
+                         10, -10, 10, -10,
+                         100, -100, 1000, -1000 ) );
+    pidControli32 ( &driver, 2000000000 );
+    pidControli32 ( &driver, -2000000000 );
+    check ( "an error falling by four thousand million limits downwards",
+            ( uint8_t ) ( pidGetOutputi32 ( &driver ) == -100 ) );
+    pidControli32 ( &driver, 2000000000 );
+    check ( "and one rising by as much limits upwards",
+            ( uint8_t ) ( pidGetOutputi32 ( &driver ) == 100 ) );
+
     /* The two Change functions. */
     check ( "changing coefficients on a NULL driver is refused",
             ( uint8_t ) ( pidChangeCoefficientsi32 ( NULL, 0, 0, 0 ) == FALSE ) );

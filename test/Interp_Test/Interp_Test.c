@@ -343,6 +343,10 @@ static void integerEdgeCase ( void )
     static const int32_t halfDown[ 2 ] = { 0, -1 };
     static const int32_t wideX[ 2 ] = { -2000000000, 2000000000 };
     static const int32_t wideY[ 2 ] = { 0, 1000 };
+    static const int32_t broadX[ 2 ] = { -1600000000, 1600000000 };
+    static const int32_t broadY[ 2 ] = { 1600000000, -1600000000 };
+    static const int32_t fullX[ 2 ] = { -2147483647 - 1, 2147483647 };
+    static const int32_t fullY[ 2 ] = { 2147483647, -2147483647 - 1 };
 
     printf ( "interp integer rounding and width\n" );
 
@@ -360,6 +364,40 @@ static void integerEdgeCase ( void )
             interpIniti32 ( &driver, wideX, wideY, 2u ) );
     check ( "the midpoint is exact, so the intermediates were not 32 bit",
             ( uint8_t ) ( interpCalculatei32 ( &driver, 0 ) == 500 ) );
+
+    /*
+     * Both axes as wide as int32_t allows. The numerator is then just under
+     * 2^64, which fits in uint64_t and not in int64_t: past the middle of this
+     * table the answer used to come back from the other end of it.
+     */
+    check ( "init a table as wide as int32 on both axes",
+            interpIniti32 ( &driver, fullX, fullX, 2u ) );
+    check ( "y equal to x holds near the top of it",
+            ( uint8_t ) ( ( interpCalculatei32 ( &driver, 2147483646 ) == 2147483646 ) &&
+                          ( interpCalculatei32 ( &driver, 2000000000 ) == 2000000000 ) ) );
+    check ( "and near the bottom and the middle",
+            ( uint8_t ) ( ( interpCalculatei32 ( &driver, -2000000000 ) == -2000000000 ) &&
+                          ( interpCalculatei32 ( &driver, 1 ) == 1 ) ) );
+
+    /*
+     * The same thing at 3.2e9, where the product wraps by an amount that is
+     * nowhere near a multiple of 2^32. At the full width above it nearly is,
+     * so the error there can be as small as one.
+     */
+    check ( "init a table 3.2e9 wide on both axes",
+            interpIniti32 ( &driver, broadX, broadX, 2u ) );
+    check ( "y equal to x holds near the top of that one",
+            ( uint8_t ) ( interpCalculatei32 ( &driver, 1500000000 ) == 1500000000 ) );
+    check ( "init it descending",
+            interpIniti32 ( &driver, broadX, broadY, 2u ) );
+    check ( "and y equal to minus x holds there",
+            ( uint8_t ) ( interpCalculatei32 ( &driver, 1500000000 ) == -1500000000 ) );
+
+    check ( "init the full width table descending",
+            interpIniti32 ( &driver, fullX, fullY, 2u ) );
+    check ( "y equal to minus one less x holds there too",
+            ( uint8_t ) ( ( interpCalculatei32 ( &driver, 2147483646 ) == -2147483647 ) &&
+                          ( interpCalculatei32 ( &driver, -2000000000 ) == 1999999999 ) ) );
 }
 
 int main ( void )

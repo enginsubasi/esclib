@@ -3,7 +3,7 @@
   *
   * @file      alphabeta.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.2.1
+  * @version   0.2.2
   * @date      02/08/2026
   *
   * @brief     Alpha beta tracking filter.
@@ -32,6 +32,8 @@
   *            shift. Shifting a negative signed value left is @n
   *            undefined in C, and every one of these took one @n
   *            while giving the right answer. UBSan found them. @n
+  * 15/12/2026 The range of the fixed point residual is written down. @n
+  *            No code change. @n
   *
   ******************************************************************************
   */
@@ -226,6 +228,11 @@ uint8_t alphabetaIniti32 ( alphabetai32_t* driver, int32_t alpha, int32_t beta, 
  * @note    Each product is int64_t before it is shifted back down. A gain of
  *          1.0 against a residual of a few thousand units already needs more
  *          than thirty two bits once both are in Q16.
+ * @note    That product is also the variant's range limit. It stays inside
+ *          int64_t while the residual, in counts, is below 2^31 divided by
+ *          the larger of alpha and beta: two thousand million at gains of one
+ *          and a quarter of that at a beta of four. Only a measurement that
+ *          jumps across most of int32_t in one sample reaches either.
  * @note    The shift is an arithmetic one on a signed value, which the C
  *          standard leaves to the implementation but every compiler this
  *          library targets defines. emafIterationi32 relies on the same

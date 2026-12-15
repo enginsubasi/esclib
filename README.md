@@ -148,7 +148,7 @@ is `( 50u * 4294967296u ) / 1000u` with no pi in the expression. Twenty
 iterations, measured rather than assumed: the sine and cosine land within one
 count of 65536, the angle within a ten-thousandth of a degree. It needs no
 divide at all — `__aeabi_lmul` and a shift are the only helpers it pulls in,
-where `q16` and `interp` each need `__aeabi_ldivmod`.
+where `q16` and `interp` each need a 64-bit divide.
 
 ### Sort and search — `inc/sort`, `inc/search`
 
@@ -361,7 +361,7 @@ left: `comgenbuf`, `matrixlib`, `comsafe` and `comsec` were placeholders from
 take bytes from a link are also fuzzed, under the address sanitizer in CI, for
 bounds, for what they hand back, and for recovery after noise.
 
-One hundred and fifty-five mutations reintroduce a known defect each and require
+One hundred and sixty-two mutations reintroduce a known defect each and require
 the test that pins it to fail; `sh scripts/mutate.sh` runs them and CI gates on
 the result. The whole library is 25 kB of code across 47 modules on a Cortex-M0
 at `-Os`, which `sh scripts/size.sh` measures, and **zero bytes of RAM** — no

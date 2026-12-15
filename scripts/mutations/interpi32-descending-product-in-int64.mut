@@ -1,0 +1,11 @@
+# what: The same signed product on the branch a descending table takes, which is a copy of its own.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/math/interp.c
+TEST Interp_Test
+--- FIND
+            num = ( ( num * ( uint64_t ) ( -rise ) ) + ( den / 2u ) ) / den;
+--- REPLACE
+            num = ( uint64_t ) ( ( int64_t ) ( ( num * ( uint64_t ) ( -rise ) ) + ( den / 2u ) ) / ( int64_t ) den );
+--- END
