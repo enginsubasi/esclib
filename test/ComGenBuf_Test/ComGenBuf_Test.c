@@ -96,7 +96,7 @@ static void roundTripCase ( void )
 {
     comgenbuf_t driver;
     uint8_t storage[ 32 ];
-    uint8_t out[ 8 ];
+    uint8_t out[ 8 ] = { 0 };
     uint32_t got = 0;
 
     printf ( "push and pop\n" );
@@ -165,7 +165,7 @@ static void capacityCase ( void )
 {
     comgenbuf_t driver;
     uint8_t storage[ 32 ];
-    uint8_t out[ 8 ];
+    uint8_t out[ 8 ] = { 0 };
 
     printf ( "a destination that is too small\n" );
 
@@ -195,7 +195,7 @@ static void fullCase ( void )
 {
     comgenbuf_t driver;
     uint8_t storage[ 16 ];
-    uint8_t out[ 8 ];
+    uint8_t out[ 8 ] = { 0 };
 
     printf ( "a full queue\n" );
 
@@ -242,7 +242,7 @@ static void wrapCase ( void )
 {
     comgenbuf_t driver;
     uint8_t storage[ 11 ];
-    uint8_t out[ 8 ];
+    uint8_t out[ 8 ] = { 0 };
     uint32_t i = 0;
     uint8_t good = TRUE;
 
@@ -397,7 +397,7 @@ static void longCase ( void )
     comgenbuf_t driver;
     uint8_t storage[ 512 ];
     uint8_t big[ 300 ];
-    uint8_t out[ 300 ];
+    uint8_t out[ 300 ] = { 0 };
     uint32_t i = 0;
 
     printf ( "a packet past 255 bytes\n" );
