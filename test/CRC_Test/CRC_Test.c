@@ -1,6 +1,6 @@
 /*
- * Covers crc8, crc8Dallas, crc16, crc16Alt, crc32 and crc32Alt, and the
- * streaming entry point of each of them.
+ * Covers crc8, crc8Dallas, crc16, crc16Alt, crc16Ccitt, crc32 and crc32Alt,
+ * and the streaming entry point of each of them.
  *
  * Asserts rather than printing values for a human to compare, so it needs no
  * output.txt and returns non zero on failure.
@@ -10,7 +10,8 @@
  * algorithms they claim to and not merely that they agree with themselves. The
  * published check values pin them to the named standards: 0xF4 for CRC-8/SMBUS
  * and 0xA1 for CRC-8/MAXIM-DOW over "123456789", 0x4B37 for MODBUS CRC16 over
- * the same, and 0x0376E6E7 for CRC-32/MPEG-2.
+ * the same, 0x29B1 for CRC-16/CCITT-FALSE, 0x31C3 for CRC-16/XMODEM, and
+ * 0x0376E6E7 for CRC-32/MPEG-2.
  */
 
 #include <stdio.h>
@@ -323,6 +324,144 @@ static void crc16AltCase ( void )
             ( uint8_t ) ( crc16 ( oneZero, 0u ) == crc16Alt ( oneZero, 0u ) ) );
 }
 
+/* ----------------------------------------------------------- crc16Ccitt */
+
+/*
+ * The polynomial walked one bit at a time, which is what the definition says
+ * and nothing more. crc16Ccitt folds a whole byte in with no loop, and the
+ * only claim worth making about that is that it agrees with this.
+ */
+static uint16_t ccittReference ( uint16_t crc, uint8_t data )
+{
+    uint16_t value = crc;
+    uint32_t bit = 0;
+    uint8_t top = 0;
+
+    for ( bit = 0; bit < 8u; ++bit )
+    {
+        top = ( uint8_t ) ( ( ( value >> 15 ) ^ ( data >> ( 7u - bit ) ) ) & 1u );
+        value = ( uint16_t ) ( value << 1 );
+
+        if ( top != 0u )
+        {
+            value = ( uint16_t ) ( value ^ 0x1021u );
+        }
+    }
+
+    return ( value );
+}
+
+static void crc16CcittCase ( void )
+{
+    uint8_t framed[ 11 ];
+    uint32_t i = 0;
+    uint32_t state = 0;
+    uint32_t data = 0;
+    uint16_t running = 0;
+    uint8_t agree = TRUE;
+
+    printf ( "crc16Ccitt\n" );
+
+    check ( "an empty array returns the 0xFFFF seed",
+            ( uint8_t ) ( crc16Ccitt ( checkVector, 0u ) == 0xFFFFu ) );
+
+    check ( "the published CRC-16/CCITT-FALSE check value over \"123456789\"",
+            ( uint8_t ) ( crc16Ccitt ( checkVector, 9u ) == 0x29B1u ) );
+
+    /*
+     * The three others that answer to the name CCITT, each of which is a
+     * different CRC. A caller who matched the polynomial and not the rest gets
+     * one of these, so they are named here rather than left to be discovered.
+     */
+    check ( "it is not XMODEM, KERMIT or X-25 under the same polynomial",
+            ( uint8_t ) ( ( crc16Ccitt ( checkVector, 9u ) != 0x31C3u ) &&
+                          ( crc16Ccitt ( checkVector, 9u ) != 0x2189u ) &&
+                          ( crc16Ccitt ( checkVector, 9u ) != 0x906Eu ) ) );
+
+    check ( "a six byte frame",
+            ( uint8_t ) ( crc16Ccitt ( modbusFrame, 6u ) == 0x0428u ) );
+    check ( "a single zero byte",
+            ( uint8_t ) ( crc16Ccitt ( oneZero, 1u ) == 0xE1F0u ) );
+    check ( "a single 0xFF byte",
+            ( uint8_t ) ( crc16Ccitt ( oneFF, 1u ) == 0xFF00u ) );
+
+    /* The seed is what crc8 lacks: a run of zeros has a length here. */
+    check ( "two zero bytes, which differ from one",
+            ( uint8_t ) ( crc16Ccitt ( twoZeros, 2u ) == 0x1D0Fu ) );
+
+    check ( "it disagrees with crc16, which is another polynomial",
+            ( uint8_t ) ( crc16Ccitt ( modbusFrame, 6u ) != crc16 ( modbusFrame, 6u ) ) );
+
+    /*
+     * Every state, against sixteen bytes that between them carry every value
+     * of each nibble. The fold has three shifts of one value in it and a wrong one is wrong on only some of
+     * the bits, so the state is swept rather than sampled.
+     */
+    for ( state = 0; state <= 0xFFFFu; ++state )
+    {
+        for ( data = 0; data <= 0xFFu; data += 0x11u )
+        {
+            if ( crc16CcittUpdate ( ( uint16_t ) state, ( uint8_t ) data ) !=
+                 ccittReference ( ( uint16_t ) state, ( uint8_t ) data ) )
+            {
+                agree = FALSE;
+            }
+        }
+    }
+
+    check ( "the fold is the polynomial, for every state", agree );
+
+    agree = TRUE;
+
+    for ( data = 0; data <= 0xFFu; ++data )
+    {
+        if ( crc16CcittUpdate ( CRC16_CCITT_SEED, ( uint8_t ) data ) !=
+             ccittReference ( CRC16_CCITT_SEED, ( uint8_t ) data ) )
+        {
+            agree = FALSE;
+        }
+    }
+
+    check ( "and for every byte", agree );
+
+    /*
+     * XMODEM is the same polynomial, the same direction and no inversion, so
+     * it is this Update from another seed. It is what an XMODEM transfer and
+     * an SD card data block carry.
+     */
+    running = CRC16_XMODEM_SEED;
+
+    for ( i = 0; i < 9u; ++i )
+    {
+        running = crc16CcittUpdate ( running, checkVector[ i ] );
+    }
+
+    check ( "from the zero seed it is CRC-16/XMODEM",
+            ( uint8_t ) ( running == 0x31C3u ) );
+
+    /*
+     * No reflection and no final inversion, so a frame followed by its own CRC
+     * high byte first checks to zero. The other order does not, and it is the
+     * order crc16 wants on a MODBUS line.
+     */
+    for ( i = 0; i < 9u; ++i )
+    {
+        framed[ i ] = checkVector[ i ];
+    }
+
+    framed[ 9 ] = 0x29u;
+    framed[ 10 ] = 0xB1u;
+
+    check ( "a frame carrying its own CRC high byte first checks to zero",
+            ( uint8_t ) ( crc16Ccitt ( framed, 11u ) == 0x0000u ) );
+
+    framed[ 9 ] = 0xB1u;
+    framed[ 10 ] = 0x29u;
+
+    check ( "and low byte first does not",
+            ( uint8_t ) ( crc16Ccitt ( framed, 11u ) != 0x0000u ) );
+}
+
 /* --------------------------------------------- the two forms, exhaustive */
 
 static void crc16EquivalenceCase ( void )
@@ -449,6 +588,7 @@ static void streamingCase ( void )
     uint32_t n = 0;
     uint16_t sixteen = 0;
     uint16_t sixteenAlt = 0;
+    uint16_t ccitt = 0;
     uint32_t thirtyTwo = 0;
     uint32_t thirtyTwoAlt = 0;
     uint8_t eight = 0;
@@ -475,6 +615,7 @@ static void streamingCase ( void )
     {
         sixteen = CRC16_SEED;
         sixteenAlt = CRC16_SEED;
+        ccitt = CRC16_CCITT_SEED;
         thirtyTwo = CRC32_SEED;
         thirtyTwoAlt = CRC32_SEED;
         eight = CRC8_SEED;
@@ -484,6 +625,7 @@ static void streamingCase ( void )
         {
             sixteen = crc16Update ( sixteen, streamBuffer[ i ] );
             sixteenAlt = crc16AltUpdate ( sixteenAlt, streamBuffer[ i ] );
+            ccitt = crc16CcittUpdate ( ccitt, streamBuffer[ i ] );
             thirtyTwo = crc32Update ( thirtyTwo, streamBuffer[ i ] );
             thirtyTwoAlt = crc32AltUpdate ( thirtyTwoAlt, streamBuffer[ i ] );
             eight = crc8Update ( eight, streamBuffer[ i ] );
@@ -492,6 +634,7 @@ static void streamingCase ( void )
 
         if ( ( sixteen != crc16 ( streamBuffer, n ) ) ||
              ( sixteenAlt != crc16 ( streamBuffer, n ) ) ||
+             ( ccitt != crc16Ccitt ( streamBuffer, n ) ) ||
              ( thirtyTwo != crc32 ( streamBuffer, n ) ) ||
              ( thirtyTwoAlt != crc32 ( streamBuffer, n ) ) ||
              ( eight != crc8 ( streamBuffer, n ) ) ||
@@ -549,6 +692,8 @@ int main ( void )
     crc16AltCase ( );
     printf ( "\n" );
     crc16EquivalenceCase ( );
+    printf ( "\n" );
+    crc16CcittCase ( );
     printf ( "\n" );
     crc32Case ( );
     printf ( "\n" );

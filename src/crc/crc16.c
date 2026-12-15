@@ -3,7 +3,7 @@
   *
   * @file      crc16.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   1.1.0
+  * @version   1.2.0
   * @date      25/02/2020
   *
   * @brief     CRC16 Calculation functions.
@@ -25,6 +25,33 @@
   *            receives bytes one at a time can compute the check as @n
   *            they arrive rather than holding the payload. The table @n
   *            moved to file scope, where both forms share it. @n
+  * 15/12/2026 crc16Ccitt and crc16CcittUpdate added, the 0x1021 @n
+  *            polynomial, with no table and no loop over the bits. @n
+  *
+  * @note      Two polynomials, as in crc8.c, and neither stands in for the
+  *            other. crc16 is 0x8005 reflected, the MODBUS one. crc16Ccitt is
+  *            0x1021 most significant bit first, which is what XMODEM
+  *            transfers, SD cards and a good many bootloaders and private
+  *            links carry.
+  *
+  * @note      "CCITT" names at least four different CRCs over that polynomial,
+  *            and a peer whose data sheet says only CCITT has not said enough.
+  *            What tells them apart is the value each gives for the nine ASCII
+  *            bytes "123456789":
+  *
+  *                0x29B1  CCITT-FALSE   seed 0xFFFF            crc16Ccitt
+  *                0x31C3  XMODEM        seed 0x0000            crc16CcittUpdate
+  *                0x2189  KERMIT        reflected, seed 0      not here
+  *                0x906E  X-25          reflected, inverted    not here
+  *
+  *            The first two differ in the seed alone, so one Update serves
+  *            both. The last two run the other way round and would be another
+  *            function; nothing has asked for one yet.
+  *
+  * @note      crc16Ccitt has no table and no Alt. 0x1021 has three terms below
+  *            its top one, so the effect of a whole byte folds into five
+  *            shifts and five exclusive ors. The choice crc16 offers between
+  *            512 bytes of flash and eight passes a byte does not arise.
   *
   ******************************************************************************
   */
@@ -194,6 +221,79 @@ uint16_t crc16AltUpdate ( uint16_t crc, uint8_t data )
             retVal = ( uint16_t ) ( retVal >> 1 );
         }
     }
+
+    return ( retVal );
+}
+
+/**
+ * @brief   Calculates the CRC-16/CCITT-FALSE of a byte array.
+ * @param[in] array  Bytes to run the CRC over.
+ * @param[in] size   Number of bytes.
+ * @return  The CRC16 value, seeded with 0xFFFF.
+ * @note    Polynomial 0x1021, most significant bit first, no reflection and no
+ *          final inversion. Catalogued as CRC-16/IBM-3740 and, more often, as
+ *          CRC-16/CCITT-FALSE. Its check value, the CRC of the nine ASCII bytes
+ *          "123456789", is 0x29B1.
+ * @note    A buffer followed by its own CRC **high byte first** checks to zero.
+ *          That is the opposite order to the one a MODBUS frame carries crc16
+ *          in. comsafe transmits its check this way round and comstxetx the
+ *          other, so over comstxetx a receiver compares rather than checking
+ *          for zero, which is what that module does anyway.
+ * @note    The signature is crc16's, so this goes into the same hooks. comsafe
+ *          asks for a different algorithm from the transport underneath it,
+ *          because two layers sharing one CRC share its blind spots; this over
+ *          a link that carries crc16 is that pair.
+ */
+uint16_t crc16Ccitt ( const uint8_t* const array, uint32_t size )
+{
+    uint16_t crc = CRC16_CCITT_SEED;
+    uint32_t i = 0;
+
+    for ( i = 0; i < size; ++i )
+    {
+        crc = crc16CcittUpdate ( crc, array[ i ] );
+    }
+
+    return ( crc );
+}
+
+/**
+ * @brief   Takes one byte into a CRC over the 0x1021 polynomial that is being
+ *          computed a piece at a time.
+ *
+ * @param[in]   crc     the value so far, CRC16_CCITT_SEED or CRC16_XMODEM_SEED
+ *                      before the first byte.
+ * @param[in]   data    the byte.
+ *
+ * @return  The value including that byte.
+ *
+ * @note    From CRC16_CCITT_SEED this gives exactly what crc16Ccitt gives over
+ *          the same bytes. From CRC16_XMODEM_SEED it gives CRC-16/XMODEM, whose
+ *          check value is 0x31C3, which is what an XMODEM transfer and the data
+ *          blocks of an SD card carry.
+ *
+ * @note    The byte meets the high half of the register and the quotient is
+ *          that value folded once onto itself, which accounts for the top term
+ *          of the polynomial reaching back into the same byte. The three shifts
+ *          are then the three terms of 0x1021: twelve, five and none.
+ *
+ * @note    The quotient is held in sixteen bits although it only has eight, and
+ *          that is not decoration. Shifted left by twelve as a byte it would be
+ *          promoted to int first, which overflows a signed int where int is
+ *          sixteen bits wide.
+ */
+uint16_t crc16CcittUpdate ( uint16_t crc, uint8_t data )
+{
+    uint16_t retVal = 0;
+    uint16_t quotient = 0;
+
+    quotient = ( uint16_t ) ( ( crc >> 8 ) ^ data );
+    quotient = ( uint16_t ) ( quotient ^ ( quotient >> 4 ) );
+
+    retVal = ( uint16_t ) ( crc << 8 );
+    retVal = ( uint16_t ) ( retVal ^ ( uint16_t ) ( quotient << 12 ) );
+    retVal = ( uint16_t ) ( retVal ^ ( uint16_t ) ( quotient << 5 ) );
+    retVal = ( uint16_t ) ( retVal ^ quotient );
 
     return ( retVal );
 }

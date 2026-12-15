@@ -23,6 +23,11 @@
    crc16Update once for every byte. */
 #define CRC16_SEED              0xFFFFu
 
+/* Where crc16CcittUpdate starts. The seed is all that separates CCITT-FALSE
+   from XMODEM, so one Update serves both. */
+#define CRC16_CCITT_SEED        0xFFFFu
+#define CRC16_XMODEM_SEED       0x0000u
+
 /* TYPEDEFS */
 
 /* STRUCTURES */
@@ -37,6 +42,8 @@ uint16_t crc16 ( const uint8_t* const array, uint32_t size );
 uint16_t crc16Alt ( const uint8_t* const array, uint32_t size );
 uint16_t crc16Update ( uint16_t crc, uint8_t data );
 uint16_t crc16AltUpdate ( uint16_t crc, uint8_t data );
+uint16_t crc16Ccitt ( const uint8_t* const array, uint32_t size );
+uint16_t crc16CcittUpdate ( uint16_t crc, uint8_t data );
 
 #ifdef __cplusplus
 }

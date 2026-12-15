@@ -1,0 +1,11 @@
+# what: The byte meets the low half of the register instead of the high one, which is the reflected habit applied to a CRC that runs most significant bit first.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/crc/crc16.c
+TEST CRC_Test
+--- FIND
+    quotient = ( uint16_t ) ( ( crc >> 8 ) ^ data );
+--- REPLACE
+    quotient = ( uint16_t ) ( ( crc & 0xFFu ) ^ data );
+--- END

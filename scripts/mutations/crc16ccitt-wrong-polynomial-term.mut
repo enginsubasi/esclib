@@ -1,0 +1,11 @@
+# what: One term of the polynomial is a bit out, so the fold computes 0x1011 in place of 0x1021 and agrees with no peer.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/crc/crc16.c
+TEST CRC_Test
+--- FIND
+    retVal = ( uint16_t ) ( retVal ^ ( uint16_t ) ( quotient << 5 ) );
+--- REPLACE
+    retVal = ( uint16_t ) ( retVal ^ ( uint16_t ) ( quotient << 4 ) );
+--- END

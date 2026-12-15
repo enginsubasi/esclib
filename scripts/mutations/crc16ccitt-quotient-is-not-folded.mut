@@ -1,0 +1,12 @@
+# what: The byte meets the high half of the register and is used as it stands, without being folded onto itself. The top term of the polynomial reaches back into the same byte, so the low nibble comes out wrong whenever the high one is not zero — and a byte that leaves the high nibble clear still passes.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE src/crc/crc16.c
+TEST CRC_Test
+--- FIND
+    quotient = ( uint16_t ) ( ( crc >> 8 ) ^ data );
+    quotient = ( uint16_t ) ( quotient ^ ( quotient >> 4 ) );
+--- REPLACE
+    quotient = ( uint16_t ) ( ( crc >> 8 ) ^ data );
+--- END

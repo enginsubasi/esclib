@@ -9,7 +9,7 @@
  * when they are stacked, which is the first thing a consumer finds out and the
  * last thing anything here checked.
  *
- * Three stacks, each one a real shape rather than a demonstration:
+ * Five stacks, each one a real shape rather than a demonstration:
  *
  *   the receive path     comstxetx -> comgenbuf -> comsafe
  *   the motion loop      ramp -> encoder -> pid -> dcMotor
@@ -142,10 +142,16 @@ static void receivePathCase ( void )
     check ( "the transport initializes",
             comstxetxInit ( &link, linkRx, linkTx, 128u, 128u,
                             0x02u, 0x03u, 0x10u, 100u, crc16, deliverToQueue ) );
+
+    /*
+     * A different polynomial from the transport's, which is what comsafe asks
+     * for: two layers sharing one CRC share its blind spots, and the second
+     * check is then the first one done twice.
+     */
     check ( "the safety sender initializes",
-            comsafeInit ( &sender, safeRx, safeTx, 64u, 64u, 0x0A0Bu, 50u, crc16 ) );
+            comsafeInit ( &sender, safeRx, safeTx, 64u, 64u, 0x0A0Bu, 50u, crc16Ccitt ) );
     check ( "and the safety receiver",
-            comsafeInit ( &receiver, safeRxR, safeTxR, 64u, 64u, 0x0A0Bu, 50u, crc16 ) );
+            comsafeInit ( &receiver, safeRxR, safeTxR, 64u, 64u, 0x0A0Bu, 50u, crc16Ccitt ) );
 
     /*
      * The sending half of the stack. The safety layer wraps the payload, the

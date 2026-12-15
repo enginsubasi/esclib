@@ -172,7 +172,7 @@ is what `sortIsSorted` is for.
 | module | what it is for |
 |---|---|
 | `crc8` | SMBus packet error code (`crc8`) and Dallas 1-Wire (`crc8Dallas`). Two polynomials, not two spellings of one. |
-| `crc16` | MODBUS CRC-16, table driven (`crc16`) and bit by bit (`crc16Alt`). |
+| `crc16` | MODBUS CRC-16, table driven (`crc16`) and bit by bit (`crc16Alt`), and CRC-16/CCITT-FALSE (`crc16Ccitt`), which needs neither. The streaming form of the last is XMODEM too, from `CRC16_XMODEM_SEED`. |
 | `crc32` | CRC-32/MPEG-2, table driven (`crc32`) and bit by bit (`crc32Alt`). The table is a kilobyte; the loop is 56 bytes. |
 | `checksum` | `checksumXor`, `checksumSum8`, `checksumSum16`, `checksumFletcher16`, `checksumAdler32`, each returning its own natural width. |
 
@@ -185,7 +185,7 @@ two of the jobs they are used for: a frame arriving a byte at a time on an
 interrupt, and a firmware image checked while it is being written. Each
 polynomial now has an `Update` taking the value so far and one byte, with the
 starting value as a named seed — `crc16Update`, `crc32Update`, `crc8Update`,
-`crc8DallasUpdate`, and the bit-by-bit partner of each table form, because a
+`crc8DallasUpdate`, `crc16CcittUpdate`, and the bit-by-bit partner of each table form, because a
 caller who took `crc16Alt` to save the flash should not get the table back to
 stream. The whole-buffer form is exactly the seed run through the Update once
 per byte, and the test checks that over *every* prefix of a buffer. `checksum`
@@ -322,7 +322,7 @@ sh scripts/samples.sh        # build and run every example under sample/
 
 ## Examples
 
-`sample/` holds three worked examples that use the library, each one a stack
+`sample/` holds four worked examples that use the library, each one a stack
 rather than a single call:
 
 | example | what it puts together |
@@ -335,10 +335,6 @@ rather than a single call:
 The hardware is faked in each, so they build and run anywhere; on a real board
 that one function is all that changes. The other directories under `sample/`
 teach C rather than this library and predate it.
-
-The whole library is 17 kB of code on a Cortex-M0 at `-Os`, and **zero bytes of
-RAM** — the caller owns every buffer, which `scripts/check.sh` enforces rather
-than assumes.
 
 `run_tests.sh` derives each test's module dependencies from its own `#include`
 lines, so neither script needs an edit when a module is added.
@@ -358,14 +354,14 @@ CC=arm-none-eabi-gcc CFLAGS=--specs=nosys.specs LINKONLY=1 sh run_tests.sh
 
 ## Status
 
-Every module has a test, and every one of the 402 exported symbols is
+Every module has a test, and every one of the 404 exported symbols is
 referenced by at least one of them. There are no reserved names and no stubs
 left: `comgenbuf`, `matrixlib`, `comsafe` and `comsec` were placeholders from
 2022 and 2023 and were implemented on 15/09/2026. The seven functions that
 take bytes from a link are also fuzzed, under the address sanitizer in CI, for
 bounds, for what they hand back, and for recovery after noise.
 
-One hundred and fifty-one mutations reintroduce a known defect each and require
+One hundred and fifty-five mutations reintroduce a known defect each and require
 the test that pins it to fail; `sh scripts/mutate.sh` runs them and CI gates on
 the result. The whole library is 25 kB of code across 47 modules on a Cortex-M0
 at `-Os`, which `sh scripts/size.sh` measures, and **zero bytes of RAM** — no
