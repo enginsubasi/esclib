@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      interp.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.0.4
+  * @version   0.0.5
   * @date      05/08/2026
   *
   * @brief     Linear interpolation over an ascending table.
@@ -26,6 +28,7 @@
   *            was formed in int64_t, so a segment wider than three @n
   *            thousand million on both axes answered from its far @n
   *            end. The magnitudes are uint64_t now. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   ******************************************************************************
   */

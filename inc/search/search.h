@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
+
 #ifndef SEARCH_H_
 #define SEARCH_H_
 

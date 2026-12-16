@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      deadband.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.2.1
+  * @version   0.2.2
   * @date      02/08/2026
   *
   * @brief     Deadband filter.
@@ -13,6 +15,7 @@
   *
   * @par History
   * 02/08/2026 Created. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      The output holds still until the input moves further than the
   *            threshold. Use it to stop the last digit of a display flickering,

@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      goertzel.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.2.0
+  * @version   0.2.1
   * @date      15/09/2026
   *
   * @brief     Amplitude of one frequency, measured over a block of samples.
@@ -16,6 +18,7 @@
   * 15/12/2026 goertzelIniti16, goertzelIterationi16, goertzelIsReadyi16, @n
   *            goertzelGetPoweri16, goertzelGetMagnitudei16 and @n
   *            goertzelReseti16 added, for a part with no FPU. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      This is the other half of biquad's notch. A notch removes a tone
   *            and this measures one: how much 50 Hz is riding on the load cell,

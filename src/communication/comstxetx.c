@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      comstxetx.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   1.0.2
+  * @version   1.0.3
   * @date      26/08/2020
   *
   * @brief     Basic STX, ETX communication framework.
@@ -47,6 +49,7 @@
   *            the end of it. @n
   * 15/12/2026 comstxetxInit documents the two buffers it clears @n
   *            as written by it. No code change. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   ******************************************************************************
   */

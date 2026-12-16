@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      commodbus.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.1
+  * @version   0.1.2
   * @date      15/09/2026
   *
   * @brief     Modbus RTU framing, with the check function injected.
@@ -16,6 +18,7 @@
   * 15/12/2026 Bug fix. commodbusBuildFrame checked the length by adding @n
   *            the overhead to it, so a length that had gone below @n
   *            zero wrapped to a small sum and was let through. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      This is the framing and nothing above it. There are no function
   *            codes here, no register map and no exception responses, and that

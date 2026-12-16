@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      biquad.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.2.1
+  * @version   0.2.2
   * @date      02/08/2026
   *
   * @brief     Second order IIR filter, transposed direct form II.
@@ -22,6 +24,7 @@
   *            shift. Shifting a negative signed value left is @n
   *            undefined in C, and every one of these took one @n
   *            while giving the right answer. UBSan found them. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      The exponential moving average is a single pole low pass whose
   *            corner is buried in its alpha and which rolls off at 6 dB per

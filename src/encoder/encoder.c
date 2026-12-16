@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      encoder.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.0.1
+  * @version   0.0.2
   * @date      06/08/2026
   *
   * @brief     Quadrature encoder decoding.
@@ -23,6 +25,7 @@
   *
   * @par History
   * 06/08/2026 Created @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   ******************************************************************************
   */

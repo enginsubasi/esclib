@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      matrixlib.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.0
+  * @version   0.1.1
   * @date      23/06/2022
   *
   * @brief     Linear algebra on a matrix that knows its own shape.
@@ -16,6 +18,7 @@
   * 15/09/2026 Implemented. The file had held a banner and nothing @n
   *            else since 2022, and mtrx_t carried a float pointer @n
   *            with no dimensions, which no operation could use. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      basicmatrix works on a bare array the caller describes at every
   *            call, and does thresholding and limiting — element by element

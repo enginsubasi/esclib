@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      maf.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   2.4.2
+  * @version   2.4.3
   * @date      26/04/2020
   *
   * @brief     Moving average filter.
@@ -44,6 +46,7 @@
   *            three widths, and a bipolar sensor needs the signed one. @n
   * 15/12/2026 mafIniti32 documents the buffer it fills @n
   *            as written by it. No code change. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   ******************************************************************************
   */

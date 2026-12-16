@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      complex.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.1
+  * @version   0.1.2
   * @date      09/08/2022
   *
   * @brief     Complex number library.
@@ -36,6 +38,7 @@
   *            one. The rounding is taken from the remainder now, @n
   *            and the one sum of products that does not fit, with @n
   *            every component at INT32_MIN, is held. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   ******************************************************************************
   */

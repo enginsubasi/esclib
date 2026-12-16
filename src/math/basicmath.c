@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      basicmath.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.3.2
+  * @version   0.3.3
   * @date      03/06/2020
   *
   * @brief     Basic mathematics function library file.
@@ -48,6 +50,7 @@
   *            three thousand million mapped to the wrong end. Its @n
   *            result and mathLerpi32's are also added up in a width @n
   *            that holds them. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      Every array function returns zero for a zero length array.
   *            The scalar primitives at the end of this file take values

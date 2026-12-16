@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      circBuf.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.1
+  * @version   0.1.2
   * @date      29/03/2022
   *
   * @brief     Circular buffer implementation.
@@ -27,6 +29,7 @@
   * 15/09/2026 The i32 width is added. A ring of signed samples @n
   *            had to be cast in and out of the u32 one, and a @n
   *            wrong cast there is silent. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   ******************************************************************************
   */

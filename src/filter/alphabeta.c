@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      alphabeta.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.2.2
+  * @version   0.2.3
   * @date      02/08/2026
   *
   * @brief     Alpha beta tracking filter.
@@ -13,6 +15,7 @@
   *
   * @par History
   * 02/08/2026 Created. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      Estimates a position and a rate of change together, from a
   *            measurement of the position alone. This is the fixed gain

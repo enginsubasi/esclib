@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
+
 #ifndef LOGIC_H_
 #define LOGIC_H_
 

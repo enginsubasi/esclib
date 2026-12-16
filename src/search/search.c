@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      search.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.0
+  * @version   0.1.1
   * @date      15/09/2021
   *
   * @brief     Search function library file.
@@ -33,6 +35,7 @@
   *            or linearisation table wants the nearest entry, not an @n
   *            exact one, and on float data an exact match is close to @n
   *            useless in the first place. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      Every function that reports a status returns FALSE for a zero
   *            length array and leaves foundIndex untouched.

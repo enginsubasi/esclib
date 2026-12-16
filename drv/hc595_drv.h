@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
+
 #ifndef INC_HC595_DRV_H_
 #define INC_HC595_DRV_H_
 

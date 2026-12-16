@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      emaf.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   3.1.0
+  * @version   3.1.1
   * @date      22/04/2020
   *
   * @brief     Exponential moving average filter.
@@ -49,6 +51,7 @@
   *            variant beside it, so it belonged here. Folded in and @n
   *            renamed to match its siblings, emafi32Init becoming @n
   *            emafIniti32 and so on. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   ******************************************************************************
   */

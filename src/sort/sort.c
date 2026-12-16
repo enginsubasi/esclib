@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      sort.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.0
+  * @version   0.1.1
   * @date      24/12/2021
   *
   * @brief     Sort function library file.
@@ -37,6 +39,7 @@
   * 02/08/2026 sortReverse added for the three types, so descending @n
   *            order costs one extra pass instead of a second copy of @n
   *            every sort in the file. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      A zero or one element array is already sorted, so every function
   *            below leaves it untouched.

@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
+
 #ifndef CHECKSUM_H_
 #define CHECKSUM_H_
 

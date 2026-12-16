@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      basicmatrix.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.0
+  * @version   0.1.1
   * @date      04/12/2021
   *
   * @brief     Basic matrix function library file.
@@ -30,6 +32,7 @@
   * 01/08/2026 threshold1D gains its u8, u32 and i32 variants and @n
   *            limitUpDw2D its u32 and i32 ones. Both were float only @n
   *            while threshold2D already had the full set. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      The 2D functions expect a row major matrix. iSize is the row
   *            count and jSize is the column count, so the row stride is

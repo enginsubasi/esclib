@@ -312,7 +312,7 @@ project. The scripts in the tree build only the tests and ship nothing.
 ```bash
 sh run_tests.sh              # build and run every test with a host compiler
 sh run_tests.sh Ramp_Test    # or just one
-sh scripts/check.sh          # warnings, headers, symbols, storage, Init, comments
+sh scripts/check.sh          # warnings, headers, symbols, storage, Init, comments, licence
 STRICT=1 sh scripts/check.sh # the same, under -Wconversion and its neighbours
 sh scripts/analyze.sh        # cppcheck, and gcc -fanalyzer over each test
 sh scripts/coverage.sh       # every line of every module runs in some test
@@ -358,6 +358,9 @@ CC=arm-none-eabi-gcc CFLAGS=--specs=nosys.specs LINKONLY=1 sh run_tests.sh
 
 ## Status
 
+The current release is **v1.1.0**. Each `.c` carries a version and a history of
+its own as well, which is the one to compare when a single pair was copied out.
+
 Every module has a test, every one of the 416 exported symbols is referenced
 by at least one of them, and every line of every module runs in one, which
 `sh scripts/coverage.sh` gates on. There are no reserved names and no stubs
@@ -366,7 +369,7 @@ left: `comgenbuf`, `matrixlib`, `comsafe` and `comsec` were placeholders from
 take bytes from a link are also fuzzed, under the address sanitizer in CI, for
 bounds, for what they hand back, and for recovery after noise.
 
-Two hundred and six mutations reintroduce a known defect each and require
+Two hundred and seven mutations reintroduce a known defect each and require
 the test or gate that pins it to fail; `sh scripts/mutate.sh` runs them and CI gates on
 the result. The whole library is 27 kB of code across 47 modules on a Cortex-M0
 at `-Os`, which `sh scripts/size.sh` measures, and **zero bytes of RAM** — no
@@ -377,4 +380,7 @@ is sized at run time, and `sh scripts/stack.sh` gates on the last two.
 
 ## License
 
-See `LICENSE`.
+GPL-3.0-only, in full in `LICENSE`. A program distributed with one of these
+modules in it is distributed under the same terms, its source included. Every
+header and source names the licence in its first two lines, so a pair copied out
+of here still says what it is under; leave them in place.

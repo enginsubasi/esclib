@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      crc16.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   1.2.0
+  * @version   1.2.1
   * @date      25/02/2020
   *
   * @brief     CRC16 Calculation functions.
@@ -27,6 +29,7 @@
   *            moved to file scope, where both forms share it. @n
   * 15/12/2026 crc16Ccitt and crc16CcittUpdate added, the 0x1021 @n
   *            polynomial, with no table and no loop over the bits. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      Two polynomials, as in crc8.c, and neither stands in for the
   *            other. crc16 is 0x8005 reflected, the MODBUS one. crc16Ccitt is

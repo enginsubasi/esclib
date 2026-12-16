@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      q16.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.1
+  * @version   0.1.2
   * @date      15/09/2026
   *
   * @brief     Q16 fixed point arithmetic for the caller.
@@ -17,6 +19,7 @@
   *            shift. Shifting a negative signed value left is @n
   *            undefined in C, and every one of these took one @n
   *            while giving the right answer. UBSan found them. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      Five modules in this library carry a Q16 fixed point variant —
   *            pid, ramp, alphabeta, biquad and mathLerpi32 — and by the module

@@ -61,6 +61,9 @@ Every header is `template/inc/generic.h` with content filled into fixed
 sections. All of the sections stay, including the empty ones:
 
 ```c
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
+
 #ifndef <NAME>_H_
 #define <NAME>_H_
 #ifdef __cplusplus
@@ -241,7 +244,7 @@ warnings, no exceptions** — a new warning is a regression, not background nois
 sh run_tests.sh              # build and run every test
 sh run_tests.sh Ramp_Test    # or just one, mid-change
 sh scripts/samples.sh        # build and run every example under sample/
-sh scripts/check.sh          # warnings, headers, symbols, storage, Init, comments
+sh scripts/check.sh          # warnings, headers, symbols, storage, Init, comments, licence
 STRICT=1 sh scripts/check.sh # the same, under -Wconversion and its neighbours
 sh scripts/analyze.sh        # cppcheck, and gcc -fanalyzer over each test
 sh scripts/coverage.sh       # every line of every module runs in some test

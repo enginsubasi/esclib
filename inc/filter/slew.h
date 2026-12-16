@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
+
 #ifndef SLEW_H_
 #define SLEW_H_
 

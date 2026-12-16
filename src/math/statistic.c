@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      statistic.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.2.1
+  * @version   0.2.2
   * @date      03/01/2020
   *
   * @brief     Statistic function library file.
@@ -39,6 +41,7 @@
   *            this file. It takes unsigned arrays but returns @n
   *            int32_t, because covariance is a signed quantity @n
   *            whatever the data is. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      Every function returns zero for a zero length array.
   *

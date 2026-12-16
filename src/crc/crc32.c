@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      crc32.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   1.2.0
+  * @version   1.2.1
   * @date      10/07/2020
   *
   * @brief     CRC Calculation functions.
@@ -24,6 +26,7 @@
   * 16/09/2026 crc32Update and crc32AltUpdate added, for a caller @n
   *            checking an image as it arrives rather than after. The @n
   *            table moved to file scope, where both forms share it. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   ******************************************************************************
   */

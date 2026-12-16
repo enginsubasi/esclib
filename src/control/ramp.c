@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      ramp.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.3.1
+  * @version   0.3.2
   * @date      05/08/2026
   *
   * @brief     Setpoint profile under a velocity and an acceleration limit.
@@ -28,6 +30,7 @@
   *            shift. Shifting a negative signed value left is @n
   *            undefined in C, and every one of these took one @n
   *            while giving the right answer. UBSan found them. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   ******************************************************************************
   */

@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      cordic.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.0
+  * @version   0.1.1
   * @date      15/09/2026
   *
   * @brief     Sine, cosine, arc tangent and magnitude in fixed point, by
@@ -14,6 +16,7 @@
   *
   * @par History
   * 15/09/2026 Created. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      This module is here because two absences in this library were
   *            written down rather than filled, and both of them were the same

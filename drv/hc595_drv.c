@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      hc595_drv.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.2.2
+  * @version   0.2.3
   * @date      20/11/2021
   *
   * @brief     HC595 driver file.
@@ -54,6 +56,7 @@
   *            transfer, and Init rejects that case now, so the @n
   *            macro had no reader left. @n
   * 15/12/2026 hc595DlyCtrl only reads its driver and declares it const. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   ******************************************************************************
   */

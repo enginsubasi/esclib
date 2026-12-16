@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      dcmotor.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.0
+  * @version   0.1.1
   * @date      23/05/2022
   *
   * @brief     DC motor driver file.
@@ -33,6 +35,7 @@
   * 15/09/2026 A reversal between two driven directions sets the duty @n
   *            to zero first. Now that the driver owns the duty it @n
   *            also owns that hazard. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   ******************************************************************************
   */

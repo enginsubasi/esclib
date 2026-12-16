@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      rms.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.2
+  * @version   0.1.3
   * @date      16/09/2026
   *
   * @brief     Mean, RMS and AC RMS of a signal, accumulated block by block as
@@ -18,6 +20,7 @@
   *            on a build whose int is sixteen bits. No code change. @n
   * 15/12/2026 The limit of the first sample offset measured and written @n
   *            down. No code change. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      statistic already computes a mean and a standard deviation, and
   *            this is not a copy of it: statVariance wants the whole block in

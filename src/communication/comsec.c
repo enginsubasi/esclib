@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      comsec.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.2
+  * @version   0.1.3
   * @date      13/09/2022
   *
   * @brief     Authenticated framing with replay protection.
@@ -27,6 +29,7 @@
   * 15/12/2026 Bug fix. comsecBuildFrame checked the length by adding @n
   *            the overhead to it, so a length that had gone below @n
   *            zero wrapped to a small sum and was let through. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      **This module contains no cryptography.** It is the framing
   *            around one: a session id, a monotonic counter and a tag, with

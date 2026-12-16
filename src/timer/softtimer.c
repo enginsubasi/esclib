@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      softtimer.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   1.1.0
+  * @version   1.1.1
   * @date      04/08/2026
   *
   * @brief     Tick counting soft timer, one shot or periodic.
@@ -22,6 +24,7 @@
   *            mode stays non-volatile, since only softtimerInit writes it. @n
   *            Also documented the read-modify-write race in softtimerExpired @n
   *            and the STS_STOPPED/expired interaction in softtimerStop. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      The period is expressed in ticks, not in milliseconds. The rate
   *            at which softtimerTick is called is the unit, so a 250 ms

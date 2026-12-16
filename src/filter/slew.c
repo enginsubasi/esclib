@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      slew.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.2.0
+  * @version   0.2.1
   * @date      02/08/2026
   *
   * @brief     Slew rate limiter.
@@ -13,6 +15,7 @@
   *
   * @par History
   * 02/08/2026 Created. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      This is a rate constraint, not a frequency filter. The output
   *            follows the input exactly until the input moves faster than

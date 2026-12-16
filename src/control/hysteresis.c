@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      hysteresis.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.2.0
+  * @version   0.2.1
   * @date      16/07/2020
   *
   * @brief     Hysteresis control.
@@ -27,6 +29,7 @@
   * 06/08/2026 The i32 and u32 variants are added. This module was @n
   *            float only, and a threshold comparison needs no @n
   *            floating point at all. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   ******************************************************************************
   */

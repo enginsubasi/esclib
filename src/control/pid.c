@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      pid.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.3.1
+  * @version   0.3.2
   * @date      23/07/2020
   *
   * @brief     PID control.
@@ -36,6 +38,7 @@
   *            which an error crossing from one end of the range to @n
   *            the other overflows, and the limit then held a small @n
   *            number of the wrong sign. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   ******************************************************************************
   */

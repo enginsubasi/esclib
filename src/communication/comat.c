@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      comat.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.0.6
+  * @version   0.0.7
   * @date      20/02/2020
   *
   * @brief     AT communication framework.
@@ -43,6 +45,7 @@
   *            carry one. No code changed. @n
   * 15/12/2026 comatInit documents the two buffers it clears @n
   *            as written by it. No code change. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   ******************************************************************************
   */

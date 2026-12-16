@@ -5,7 +5,7 @@
 # Run from the repository root:
 #     sh scripts/check.sh
 #
-# Six things are checked, and all six are rules the tree already holds:
+# Seven things are checked, and all seven are rules the tree already holds:
 #
 #   1. Warnings.   Every .c under src/ and drv/ compiles clean under
 #                  -Wall -Wextra. A new warning is a regression here, not
@@ -23,6 +23,7 @@
 #   6. Comments.   Every function has the comment block codingReference.md
 #                  describes, and it agrees with the signature and with what
 #                  the function writes.
+#   7. Licence.    Every file a project would copy says what licence it is under.
 #
 # Like run_tests.sh this needs no maintenance: the file lists come from the
 # tree and the include directories come from the layout, so adding a module
@@ -544,6 +545,36 @@ if [ "$wrong" -eq 0 ] && [ "$functions" -gt 0 ]; then
 else
     grep '^WRONG' "$outdir/comments.txt" | sed 's/^WRONG  //'
     echo "FAIL  $wrong comment(s) disagree with the code, over $functions functions"
+    failed=$((failed + 1))
+fi
+echo
+
+# ---------------------------------------------------------------------------
+# 7. Licence
+# ---------------------------------------------------------------------------
+echo "== licence =="
+
+# A module is used by copying its pair out of this tree, and LICENSE does not
+# travel with it. So the first two lines of each file name the holder and the
+# licence, in the form a licence scanner reads. template/ is held to it as well,
+# because that is where the next module comes from.
+holder='/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */'
+licence='/* SPDX-License-Identifier: GPL-3.0-only */'
+count=0
+bad=0
+for f in inc/*/*.h src/*/*.c drv/*.h drv/*.c template/inc/*.h template/src/*.c; do
+    count=$((count + 1))
+    if [ "$(head -n 2 "$f" | tr -d '\r')" != "$holder
+$licence" ]; then
+        echo "$f does not open with the two licence lines"
+        bad=$((bad + 1))
+    fi
+done
+
+if [ "$bad" -eq 0 ]; then
+    echo "OK  $count files name their licence"
+else
+    echo "FAIL  $bad of $count file(s) do not name their licence"
     failed=$((failed + 1))
 fi
 echo

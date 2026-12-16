@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      cobs.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.2.1
+  * @version   0.2.2
   * @date      16/09/2026
   *
   * @brief     Consistent overhead byte stuffing: a payload with one byte value
@@ -21,6 +23,7 @@
   * 15/12/2026 Bug fix. cobsEncode checked the length by adding @n
   *            the overhead to it, so a length that had gone below @n
   *            zero wrapped to a small sum and was let through. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      This answers the same question comstxetx answers and gives a
   *            different answer, and the difference is a number rather than a

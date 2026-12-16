@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      sched.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.1
+  * @version   0.1.2
   * @date      15/09/2026
   *
   * @brief     Cooperative table of periodic tasks, driven by a tick.
@@ -15,6 +17,7 @@
   * 15/09/2026 Created. @n
   * 15/12/2026 schedInit documents the tasks it clears @n
   *            as written by it. No code change. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      softtimer is one timer. This is the table of them that every
   *            project with a ten millisecond sensor read, a hundred

@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      bininp.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   1.2.0
+  * @version   1.2.1
   * @date      05/10/2020
   *
   * @brief     Binary input read and filtering.
@@ -31,6 +33,7 @@
   * 07/11/2026 bininpGetFallingValue function is added, the falling @n
   *            edge counterpart of bininpGetRisingValue. A release @n
   *            is as much an event as a press. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   ******************************************************************************
   */

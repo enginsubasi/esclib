@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      crc8.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.2.0
+  * @version   0.2.1
   * @date      15/09/2026
   *
   * @brief     CRC8 Calculation functions.
@@ -17,6 +19,7 @@
   *            read arrives a byte at a time and an SMBus transfer @n
   *            is built a byte at a time, so both polynomials get @n
   *            the streaming form. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      Two functions rather than one, because the two CRC8s an embedded
   *            project actually meets are different polynomials and neither can

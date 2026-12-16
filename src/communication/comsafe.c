@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      comsafe.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.1
+  * @version   0.1.2
   * @date      18/03/2023
   *
   * @brief     Safe communication framework.
@@ -19,6 +21,7 @@
   * 15/12/2026 Bug fix. comsafeBuildFrame checked the length by adding @n
   *            the overhead to it, so a length that had gone below @n
   *            zero wrapped to a small sum and was let through. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      This is the black channel pattern. The transport underneath —
   *            comstxetx, a UART, a CAN bus, anything — is treated as opaque

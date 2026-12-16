@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      median.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.0
+  * @version   0.1.1
   * @date      02/08/2026
   *
   * @brief     Median filter.
@@ -13,6 +15,7 @@
   *
   * @par History
   * 02/08/2026 Created. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      The moving average and the exponential moving average are linear,
   *            so a single bad sample is spread across the output rather than

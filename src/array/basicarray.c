@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      basicarray.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.0.2
+  * @version   0.0.3
   * @date      03/01/2022
   *
   * @brief     Basic array function library file.
@@ -17,6 +19,7 @@
   *            now. The old names sat in the global namespace @n
   *            with no library marker, which invited a clash in @n
   *            any project that links other libraries. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   ******************************************************************************
   */

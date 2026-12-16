@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      text.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.0
+  * @version   0.1.1
   * @date      16/09/2026
   *
   * @brief     Bytes and numbers to ASCII text and back: hexadecimal, base64
@@ -14,6 +16,7 @@
   *
   * @par History
   * 16/09/2026 Created. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      pack turns bytes into numbers for a binary link. This turns bytes
   *            and numbers into text for an ASCII one, which is what comat

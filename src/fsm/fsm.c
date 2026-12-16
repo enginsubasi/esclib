@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      fsm.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.1.0
+  * @version   0.1.1
   * @date      15/09/2026
   *
   * @brief     Table driven finite state machine.
@@ -13,6 +15,7 @@
   *
   * @par History
   * 15/09/2026 Created. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      comat and comstxetx are both hand written state machines, and so
   *            is the charger, the menu and the startup sequence in every

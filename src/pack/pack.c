@@ -1,9 +1,11 @@
+/* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /**
   ******************************************************************************
   *
   * @file      pack.c
   * @author    Engin Subasi <enginsubasi@gmail.com>, github.com/enginsubasi
-  * @version   0.2.0
+  * @version   0.2.1
   * @date      15/09/2026
   *
   * @brief     Multi byte values to and from a byte buffer, either endianness.
@@ -16,6 +18,7 @@
   * 15/12/2026 packPutBitsU32be, packPutBitsU32le, packGetBitsU32be, @n
   *            packGetBitsU32le, packGetBitsI32be and packGetBitsI32le @n
   *            added, for fields that are not whole bytes. @n
+  * 16/12/2026 Licence lines added. No code change. @n
   *
   * @note      This is the line every protocol in this tree leaves to its
   *            caller. comstxetx hands over a payload of bytes and comat a

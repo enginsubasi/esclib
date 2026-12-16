@@ -1,0 +1,11 @@
+# what: A header points at a LICENSE that does not travel with it when the pair is copied out.
+#
+# Applied by scripts/mutate.sh, which requires the FIND block to match
+# exactly once and the named test to fail because of it.
+FILE inc/filter/maf.h
+TEST scripts/check.sh
+--- FIND
+/* SPDX-License-Identifier: GPL-3.0-only */
+--- REPLACE
+/* See LICENSE. */
+--- END

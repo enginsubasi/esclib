@@ -191,6 +191,8 @@ each clears the flag it reports, so each is genuinely in,out.
     the first event.
 
 ### File banner
+    /* SPDX-FileCopyrightText: Engin Subasi, github.com/enginsubasi */
+    /* SPDX-License-Identifier: GPL-3.0-only */
     /**
       ******************************************************************************
       *
@@ -214,6 +216,9 @@ each clears the flag it reports, so each is genuinely in,out.
       *
       ******************************************************************************
       */
+
+The two licence lines open every header as well. A module leaves this tree as a
+pair of files, and `LICENSE` stays behind.
 
 Documentation lives in `.c` files only; headers stay pure declarations.
 
